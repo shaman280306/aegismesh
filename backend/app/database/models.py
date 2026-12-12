@@ -1,0 +1,282 @@
+"""All 15 core relational tables plus replay-protection nonce store."""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+)
+from sqlalchemy.orm import Mapped, mapped_column, Session
+
+from app.core.exceptions import AppendOnlyViolationError
+from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, utc_now
+
+
+class Organization(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "organizations"
+
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+
+
+class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="ACTIVE", nullable=False)
+
+
+class Membership(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("user_id", "organization_id", name="uq_membership_user_org"),)
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(32), default="RESEARCHER", nullable=False)
+
+
+class Agent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "agents"
+    __table_args__ = (UniqueConstraint("organization_id", "identity_uri", name="uq_agent_org_uri"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role_type: Mapped[str] = mapped_column(String(32), default="CUSTOM", nullable=False)
+    identity_uri: Mapped[str] = mapped_column(String(255), nullable=False)
+    public_key_pem: Mapped[str] = mapped_column(Text, nullable=False)
+    key_algorithm: Mapped[str] = mapped_column(String(32), default="Ed25519", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="ACTIVE", nullable=False, index=True)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "tasks"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    owner_user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="OPEN", nullable=False, index=True)
+
+
+class Delegation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "delegations"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    child_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    parent_delegation_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("delegations.id"), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(32), default="ACTIVE", nullable=False)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Capability(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "capabilities"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    delegation_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("delegations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    issuer_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False)
+    subject_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    allowed_actions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    allowed_resources: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    max_uses: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    uses_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    nonce: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    signature_b64: Mapped[str] = mapped_column(Text, nullable=False)
+    is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class ConsumedNonce(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Persistent replay-protection table surviving process restarts."""
+
+    __tablename__ = "consumed_nonces"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    nonce: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    capability_id: Mapped[str] = mapped_column(String(36), ForeignKey("capabilities.id"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Policy(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "policies"
+    __table_args__ = (UniqueConstraint("organization_id", "name", "version", name="uq_policy_org_name_ver"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    policy_definition: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class PolicyDecision(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Append-only deterministic authorization decision log."""
+
+    __tablename__ = "policy_decisions"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=False, index=True)
+    principal_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    capability_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("capabilities.id"), nullable=True)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    provenance_summary: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    reason_code: Mapped[str] = mapped_column(String(128), nullable=False)
+    reason_detail: Mapped[str] = mapped_column(Text, nullable=False)
+    latency_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    prev_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class ProvenanceEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Append-only DEAG provenance & data lineage event."""
+
+    __tablename__ = "provenance_events"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=False, index=True)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    destination_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    edge_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    integrity_label: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    payload_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    prev_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class ExecutionEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Append-only guarded tool execution log."""
+
+    __tablename__ = "execution_events"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=False, index=True)
+    delegation_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("delegations.id"), nullable=True)
+    decision_id: Mapped[str] = mapped_column(String(36), ForeignKey("policy_decisions.id"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    request_payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    execution_status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    prev_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class EffectRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Append-only before/after state hash effect verification ledger."""
+
+    __tablename__ = "effect_records"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    execution_event_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("execution_events.id"), unique=True, nullable=False, index=True
+    )
+    resource_uri: Mapped[str] = mapped_column(String(512), nullable=False)
+    before_state_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    after_state_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    state_mutated: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    state_diff_summary: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    verified_by: Mapped[str] = mapped_column(String(64), default="SANDBOX_STATE_VERIFIER", nullable=False)
+    prev_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class SecurityAlert(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "security_alerts"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=True, index=True)
+    event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    classification: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    ml_anomaly_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="OPEN", nullable=False)
+
+
+class Experiment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "experiments"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    scenario_suite: Mapped[str] = mapped_column(String(128), nullable=False)
+    defense_mode: Mapped[str] = mapped_column(String(64), nullable=False)
+    configuration: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    dataset_version: Mapped[str] = mapped_column(String(64), default="v1.0", nullable=False)
+    model_version: Mapped[str] = mapped_column(String(64), default="deterministic-v1", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="RUNNING", nullable=False)
+
+
+class ExperimentResult(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "experiment_results"
+
+    experiment_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("experiments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    metric_name: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    metric_value: Mapped[float] = mapped_column(Float, nullable=False)
+    sample_size: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
+
+
+@event.listens_for(Session, "before_flush")
+def _enforce_append_only(session: Session, _flush_context, _instances) -> None:
+    """Block UPDATE and DELETE mutations on append-only audit tables at the ORM layer."""
+    for obj in session.dirty:
+        if isinstance(obj, APPEND_ONLY_MODELS) and session.is_modified(obj, include_collections=False):
+            raise AppendOnlyViolationError(
+                f"Cannot modify append-only record {type(obj).__name__}({getattr(obj, 'id', '?')})"
+            )
+    for obj in session.deleted:
+        if isinstance(obj, APPEND_ONLY_MODELS):
+            raise AppendOnlyViolationError(
+                f"Cannot delete append-only record {type(obj).__name__}({getattr(obj, 'id', '?')})"
+            )

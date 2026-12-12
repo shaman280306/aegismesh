@@ -1,0 +1,21 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./aegismesh_dev.db
+      - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1
+      - NEXT_TELEMETRY_DISABLED=1
+    depends_on:
+      - backend
