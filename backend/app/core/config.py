@@ -2,13 +2,24 @@
 
 from functools import lru_cache
 from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _ROOT_DIR = Path(__file__).resolve().parents[3]
 
 
+def normalize_database_url(url: str) -> str:
+    """Normalize postgres:// and postgresql:// URLs (e.g., Neon/Render) to postgresql+psycopg://."""
+    cleaned = (url or "").strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+    return cleaned
+
+
 class Settings(BaseSettings):
-    """Runtime settings with safe local SQLite defaults."""
+    """Runtime settings with safe local SQLite defaults and PostgreSQL cloud readiness."""
 
     app_name: str = "AegisMesh Control Plane"
     app_env: str = "development"
@@ -19,12 +30,22 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     uvicorn_workers: int = 1
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    frontend_url: str = ""
+    cors_origin_regex: str = r"https://.*\.vercel\.app"
 
     aegis_secret_key: str = "dev-local-ephemeral-secret-key-aegismesh-2026"
     aegis_key_dir: str = str(_ROOT_DIR / "backend" / "runtime_keys")
     require_auth: bool = False
+    auto_seed_demo: bool = True
     rate_limit_capacity: int = 120
     rate_limit_refill_per_sec: float = 20.0
+
+    # Optional OpenAI-compatible / Groq / Ollama Live LLM settings
+    groq_api_key: str = ""
+    openai_api_key: str = ""
+    openai_base_url: str = ""
+    ollama_base_url: str = "http://localhost:11434/v1"
+    llm_model: str = "llama-3.1-8b-instant"
 
     model_config = SettingsConfigDict(
         env_file=(str(_ROOT_DIR / ".env"), str(_ROOT_DIR / "backend" / ".env")),
@@ -32,9 +53,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_db_url(cls, value: str) -> str:
+        return normalize_database_url(value)
+
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+        if self.frontend_url.strip():
+            fe = self.frontend_url.strip().rstrip("/")
+            if fe not in origins:
+                origins.append(fe)
+        return origins
 
 
 @lru_cache

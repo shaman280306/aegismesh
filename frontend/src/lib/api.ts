@@ -172,6 +172,26 @@ export const api = {
         }),
       }
     ),
+  runLiveAgent: (payload: {
+    organization_id: string;
+    owner_user_id: string;
+    scenario_mode: string;
+    provider: string;
+    model?: string;
+    api_key?: string;
+    base_url?: string;
+  }) =>
+    apiFetch<{
+      task_id: string;
+      scenario_mode: string;
+      provider_used: string;
+      model_used: string;
+      fallback_reason: string | null;
+      outcome: string;
+      llm_raw_message: string;
+      proposed_tool_calls: Array<Record<string, unknown>>;
+      steps: Array<Record<string, unknown>>;
+    }>("/lab/run-live-agent", { method: "POST", body: JSON.stringify(payload) }),
   runBenchmarks: (orgId: string, userId: string, numTrials = 250, includeAblations = true) =>
     apiFetch<{ runs: Array<Record<string, unknown>> }>("/experiments", {
       method: "POST",

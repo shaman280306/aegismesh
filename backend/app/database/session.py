@@ -1,4 +1,4 @@
-"""SQLAlchemy engine and session management (SQLite dev default, PostgreSQL ready)."""
+"""SQLAlchemy engine and session management (SQLite dev default, Neon/PostgreSQL ready)."""
 
 from collections.abc import Generator
 
@@ -24,15 +24,22 @@ def get_engine() -> Engine:
     if _engine is None:
         settings = get_settings()
         is_sqlite = settings.database_url.startswith("sqlite")
-        connect_args = {"check_same_thread": False} if is_sqlite else {}
-        _engine = create_engine(
-            settings.database_url,
-            connect_args=connect_args,
-            future=True,
-            pool_pre_ping=True,
-        )
         if is_sqlite:
+            _engine = create_engine(
+                settings.database_url,
+                connect_args={"check_same_thread": False},
+                future=True,
+                pool_pre_ping=True,
+            )
             event.listen(_engine, "connect", _configure_sqlite_pragma)
+        else:
+            _engine = create_engine(
+                settings.database_url,
+                future=True,
+                pool_pre_ping=True,
+                pool_size=5,
+                max_overflow=5,
+            )
     return _engine
 
 

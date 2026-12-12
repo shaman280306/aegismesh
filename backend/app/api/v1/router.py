@@ -15,6 +15,7 @@ from app.api.v1 import (
     executions,
     experiments,
     health,
+    lab,
     mcp,
     policies,
     provenance,
@@ -36,5 +37,6 @@ api_router.include_router(policies.router)
 api_router.include_router(alerts.router)
 api_router.include_router(approvals.router)
 api_router.include_router(mcp.router)
+api_router.include_router(lab.router)
 api_router.include_router(experiments.router)
 api_router.include_router(analytics.router)
