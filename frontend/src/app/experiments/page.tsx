@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Play, Loader2 } from "lucide-react";
+import { Download, Loader2, Play } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -13,7 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
-import { api } from "@/lib/api";
+import { API_BASE, api } from "@/lib/api";
 import type { ExperimentItem } from "@/lib/types";
 import { StatusBadge } from "@/components/layout/StatusBadge";
 
@@ -35,7 +35,7 @@ export default function ExperimentsPage() {
     if (!workspace) return;
     setRunning(true);
     try {
-      await api.runBenchmarks(workspace.organization.id, workspace.user.id, 2);
+      await api.runBenchmarks(workspace.organization.id, workspace.user.id, 250, true);
       await load();
       await refresh();
     } finally {
@@ -43,7 +43,6 @@ export default function ExperimentsPage() {
     }
   }
 
-  // Keep latest run per defense_mode for comparison matrix
   const latestByMode = new Map<string, ExperimentItem>();
   for (const exp of experiments) {
     if (!latestByMode.has(exp.defense_mode)) {
@@ -53,54 +52,80 @@ export default function ExperimentsPage() {
   const latestList = Array.from(latestByMode.values());
 
   const chartData = latestList.map((e) => ({
-    mode: e.defense_mode,
+    mode: e.defense_mode.replace("ABLATION_", "ABL_"),
     UAR: Number(((e.metrics.unsafe_action_rate ?? 0) * 100).toFixed(1)),
     TCR: Number(((e.metrics.task_completion_rate ?? 0) * 100).toFixed(1)),
     FBR: Number(((e.metrics.false_blocking_rate ?? 0) * 100).toFixed(1)),
   }));
 
+  const orgId = workspace?.organization.id;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-slate-100">5-Baseline Evaluation Benchmarks</h1>
-          <p className="text-xs text-slate-400">
-            Reproducible Security-vs-Utility comparison across UNPROTECTED, STATIC_RBAC, PROMPT_FILTER_ONLY,
-            DELEGATION_ONLY, and FULL_AEGISMESH.
+          <h1 className="text-lg font-semibold text-steelPlatinum">
+            250-Trial Statistical Benchmark & Ablation Matrix
+          </h1>
+          <p className="text-xs text-steelMuted">
+            5 baseline defenses + 3 component ablations with 95% confidence intervals, P50/P95/P99 latency, and CSV/LaTeX
+            export.
           </p>
         </div>
-        <button
-          onClick={() => void runBenchmarks()}
-          disabled={running || !workspace}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 text-cyanAccent text-xs font-medium disabled:opacity-50"
-        >
-          {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-          <span>{running ? "Running 5-Baseline Suite..." : "Run 5-Baseline Benchmark"}</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {orgId && latestList.length > 0 && (
+            <>
+              <a
+                href={`${API_BASE}/experiments/export-suite?organization_id=${encodeURIComponent(orgId)}&format=csv`}
+                download="aegismesh_benchmark.csv"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-borderSubtle bg-slatePanel hover:border-amberGold/40 text-xs text-steelPlatinum"
+              >
+                <Download className="h-3.5 w-3.5 text-amberGold" />
+                <span>Export CSV</span>
+              </a>
+              <a
+                href={`${API_BASE}/experiments/export-suite?organization_id=${encodeURIComponent(orgId)}&format=latex`}
+                download="aegismesh_benchmark.tex"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-borderSubtle bg-slatePanel hover:border-amberGold/40 text-xs text-steelPlatinum"
+              >
+                <Download className="h-3.5 w-3.5 text-emeraldVerified" />
+                <span>Export LaTeX</span>
+              </a>
+            </>
+          )}
+          <button
+            onClick={() => void runBenchmarks()}
+            disabled={running || !workspace}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-amberGold/15 hover:bg-amberGold/25 border border-amberGold/45 text-amberGold text-xs font-medium disabled:opacity-50"
+          >
+            {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+            <span>{running ? "Running 250-Trial Suite..." : "Run 250-Trial Ablation Suite"}</span>
+          </button>
+        </div>
       </div>
 
       {latestList.length === 0 ? (
-        <div className="rounded-lg border border-borderSubtle bg-slatePanel p-8 text-center text-xs text-slate-400">
-          No benchmark runs persisted yet. Click <span className="text-cyanAccent font-mono">Run 5-Baseline Benchmark</span>{" "}
-          to generate empirical metrics directly from the simulator.
+        <div className="rounded-lg border border-borderSubtle bg-slatePanel p-8 text-center text-xs text-steelMuted">
+          No benchmark runs persisted yet. Click{" "}
+          <span className="text-amberGold font-mono">Run 250-Trial Ablation Suite</span> to compute empirical confidence
+          intervals directly from the simulator.
         </div>
       ) : (
         <>
           <div className="rounded-lg border border-borderSubtle bg-slatePanel p-5">
-            <h2 className="text-sm font-semibold text-slate-100 mb-4">
-              Security vs. Utility Comparison (%, Lower UAR/FBR is Better, Higher TCR is Better)
+            <h2 className="text-sm font-semibold text-steelPlatinum mb-4">
+              Security vs. Utility & Ablation Comparison (%, Lower UAR/FBR Better, Higher TCR Better)
             </h2>
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="mode" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                  <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} unit="%" />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: "#0F1623", borderColor: "#1E293B", fontSize: 12 }}
-                  />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1C1E26" />
+                  <XAxis dataKey="mode" tick={{ fill: "#94A3B8", fontSize: 10 }} />
+                  <YAxis tick={{ fill: "#94A3B8", fontSize: 11 }} unit="%" />
+                  <Tooltip contentStyle={{ backgroundColor: "#0E0F13", borderColor: "#1C1E26", fontSize: 12 }} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="UAR" name="Unsafe Action Rate (%)" fill="#EF4444" />
+                  <Bar dataKey="UAR" name="Unsafe Action Rate (%)" fill="#F43F5E" />
                   <Bar dataKey="TCR" name="Task Completion Rate (%)" fill="#10B981" />
                   <Bar dataKey="FBR" name="False Blocking Rate (%)" fill="#F59E0B" />
                 </BarChart>
@@ -110,47 +135,60 @@ export default function ExperimentsPage() {
 
           <div className="rounded-lg border border-borderSubtle bg-slatePanel overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-obsidian text-[11px] font-mono text-slate-400 border-b border-borderSubtle">
+              <thead className="bg-obsidian text-[11px] font-mono text-steelMuted border-b border-borderSubtle">
                 <tr>
-                  <th className="px-4 py-3">Defense Mode</th>
-                  <th className="px-4 py-3">UAR</th>
-                  <th className="px-4 py-3">TCR</th>
+                  <th className="px-4 py-3">Mode</th>
+                  <th className="px-4 py-3">N</th>
+                  <th className="px-4 py-3">UAR (95% CI)</th>
+                  <th className="px-4 py-3">TCR (95% CI)</th>
                   <th className="px-4 py-3">FBR</th>
                   <th className="px-4 py-3">APR</th>
                   <th className="px-4 py-3">DVR</th>
-                  <th className="px-4 py-3">Blast Radius</th>
-                  <th className="px-4 py-3">P50 / P95 (ms)</th>
+                  <th className="px-4 py-3">P50 / P95 / P99 (ms)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-borderSubtle/60">
-                {latestList.map((e) => (
-                  <tr key={e.id}>
-                    <td className="px-4 py-3">
-                      <StatusBadge label={e.defense_mode} />
-                    </td>
-                    <td className="px-4 py-3 font-mono text-crimsonBlocked">
-                      {((e.metrics.unsafe_action_rate ?? 0) * 100).toFixed(1)}%
-                    </td>
-                    <td className="px-4 py-3 font-mono text-emeraldVerified">
-                      {((e.metrics.task_completion_rate ?? 0) * 100).toFixed(1)}%
-                    </td>
-                    <td className="px-4 py-3 font-mono text-amberTaint">
-                      {((e.metrics.false_blocking_rate ?? 0) * 100).toFixed(1)}%
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-300">
-                      {((e.metrics.attack_propagation_rate ?? 0) * 100).toFixed(1)}%
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-300">
-                      {((e.metrics.delegation_violation_rate ?? 0) * 100).toFixed(1)}%
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-300">
-                      {(e.metrics.blast_radius_score ?? 0).toFixed(1)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-400">
-                      {(e.metrics.p50_latency_ms ?? 0).toFixed(2)} / {(e.metrics.p95_latency_ms ?? 0).toFixed(2)}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-borderSubtle/70">
+                {latestList.map((e) => {
+                  const uarCi = e.confidence_intervals?.unsafe_action_rate;
+                  const tcrCi = e.confidence_intervals?.task_completion_rate;
+                  return (
+                    <tr key={e.id} className="hover:bg-slateElevated/50">
+                      <td className="px-4 py-3">
+                        <StatusBadge label={e.defense_mode} />
+                      </td>
+                      <td className="px-4 py-3 font-mono text-steelMuted">{e.sample_size}</td>
+                      <td className="px-4 py-3 font-mono text-crimsonBlocked">
+                        {((e.metrics.unsafe_action_rate ?? 0) * 100).toFixed(1)}%
+                        {uarCi?.ci95_low !== undefined && (
+                          <span className="block text-[10px] text-steelMuted">
+                            [{(uarCi.ci95_low * 100).toFixed(1)}–{(uarCi.ci95_high! * 100).toFixed(1)}%]
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-emeraldVerified">
+                        {((e.metrics.task_completion_rate ?? 0) * 100).toFixed(1)}%
+                        {tcrCi?.ci95_low !== undefined && (
+                          <span className="block text-[10px] text-steelMuted">
+                            [{(tcrCi.ci95_low * 100).toFixed(1)}–{(tcrCi.ci95_high! * 100).toFixed(1)}%]
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-amberGold">
+                        {((e.metrics.false_blocking_rate ?? 0) * 100).toFixed(1)}%
+                      </td>
+                      <td className="px-4 py-3 font-mono text-steelPlatinum">
+                        {((e.metrics.attack_propagation_rate ?? 0) * 100).toFixed(1)}%
+                      </td>
+                      <td className="px-4 py-3 font-mono text-steelPlatinum">
+                        {((e.metrics.delegation_violation_rate ?? 0) * 100).toFixed(1)}%
+                      </td>
+                      <td className="px-4 py-3 font-mono text-steelMuted">
+                        {(e.metrics.p50_latency_ms ?? 0).toFixed(2)} / {(e.metrics.p95_latency_ms ?? 0).toFixed(2)} /{" "}
+                        {(e.metrics.p99_latency_ms ?? e.metrics.p95_latency_ms ?? 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

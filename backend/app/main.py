@@ -10,6 +10,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import AegisMeshError
 from app.core.logging import configure_logging, get_logger
+from app.core.rate_limit import RateLimitMiddleware
 from app.database.base import Base
 from app.database.session import get_engine
 
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(RateLimitMiddleware)
 
     @app.exception_handler(AegisMeshError)
     async def aegismesh_error_handler(_request: Request, exc: AegisMeshError) -> JSONResponse:

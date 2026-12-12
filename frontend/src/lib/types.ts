@@ -207,7 +207,41 @@ export interface ExperimentItem {
   status: string;
   sample_size: number;
   metrics: Record<string, number>;
+  confidence_intervals?: Record<string, { mean?: number; std?: number; ci95_low?: number; ci95_high?: number }>;
   created_at: string;
+}
+
+export interface McpToolManifestItem {
+  id: string;
+  organization_id: string;
+  server_name: string;
+  tool_name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+  descriptor_hash: string;
+  risk_tier: string;
+  status: string;
+  created_at: string;
+}
+
+export interface ApprovalRequestItem {
+  id: string;
+  organization_id: string;
+  task_id: string;
+  task_title: string;
+  decision_id: string;
+  agent_id: string;
+  agent_name: string;
+  action: string;
+  resource: string;
+  request_payload: Record<string, unknown>;
+  taint_context: Record<string, unknown>;
+  status: string;
+  reviewer_user_id: string | null;
+  reviewer_note: string | null;
+  override_signature: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }
 
 export interface AnalyticsReport {

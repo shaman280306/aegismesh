@@ -1,6 +1,7 @@
 import type {
   AgentItem,
   AnalyticsReport,
+  ApprovalRequestItem,
   AuditIntegrityReport,
   AuditLedger,
   DeagGraphResponse,
@@ -9,19 +10,28 @@ import type {
   EffectItem,
   ExperimentItem,
   HealthStatus,
+  McpToolManifestItem,
   PolicyItem,
   SecurityAlertItem,
   TaskItem,
   WorkspaceBootstrap,
 } from "./types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
+
+let _authToken: string | null = null;
+
+export function setApiAuthToken(token: string | null) {
+  _authToken = token;
+}
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const authHeaders: Record<string, string> = _authToken ? { Authorization: `Bearer ${_authToken}` } : {};
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders,
       ...(init?.headers || {}),
     },
     cache: "no-store",
@@ -41,7 +51,9 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => apiFetch<HealthStatus>("/health"),
-  bootstrap: () => apiFetch<WorkspaceBootstrap>("/auth/bootstrap", { method: "POST", body: JSON.stringify({}) }),
+  bootstrap: () => apiFetch<WorkspaceBootstrap>("/auth/demo-session", { method: "POST", body: JSON.stringify({}) }),
+  login: (email: string, password: string) =>
+    apiFetch<WorkspaceBootstrap>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
 
   listAgents: (orgId: string) => apiFetch<AgentItem[]>(`/agents?organization_id=${encodeURIComponent(orgId)}`),
   getAgent: (orgId: string, agentId: string) =>
@@ -61,12 +73,18 @@ export const api = {
     }),
 
   listTasks: (orgId: string) => apiFetch<TaskItem[]>(`/tasks?organization_id=${encodeURIComponent(orgId)}`),
+  createTask: (payload: { organization_id: string; owner_user_id: string; title: string; purpose: string }) =>
+    apiFetch<TaskItem>("/tasks", { method: "POST", body: JSON.stringify(payload) }),
+
   listDelegations: (orgId: string, taskId?: string) => {
     const q = taskId ? `&task_id=${encodeURIComponent(taskId)}` : "";
     return apiFetch<DelegationPair[]>(`/delegations?organization_id=${encodeURIComponent(orgId)}${q}`);
   },
   createDelegation: (payload: Record<string, unknown>) =>
     apiFetch<DelegationPair>("/delegations", { method: "POST", body: JSON.stringify(payload) }),
+
+  executeAction: (payload: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>("/executions", { method: "POST", body: JSON.stringify(payload) }),
 
   getProvenanceGraph: (orgId: string, taskId: string) =>
     apiFetch<DeagGraphResponse>(`/provenance/${taskId}?organization_id=${encodeURIComponent(orgId)}`),
@@ -101,6 +119,47 @@ export const api = {
       body: JSON.stringify({ organization_id: orgId, status }),
     }),
 
+  // V2 MCP Security Proxy endpoints
+  listMcpManifests: (orgId: string) =>
+    apiFetch<McpToolManifestItem[]>(`/mcp/manifests?organization_id=${encodeURIComponent(orgId)}`),
+  bootstrapMcpManifests: (orgId: string) =>
+    apiFetch<McpToolManifestItem[]>("/mcp/manifests/bootstrap", {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId }),
+    }),
+  callMcpRpc: (
+    orgId: string,
+    rpcPayload: Record<string, unknown>,
+    headers?: { agentId?: string; taskId?: string; capabilityId?: string }
+  ) =>
+    apiFetch<Record<string, unknown>>("/mcp/rpc", {
+      method: "POST",
+      headers: {
+        "X-Aegis-Organization-Id": orgId,
+        ...(headers?.agentId ? { "X-Aegis-Agent-Id": headers.agentId } : {}),
+        ...(headers?.taskId ? { "X-Aegis-Task-Id": headers.taskId } : {}),
+        ...(headers?.capabilityId ? { "X-Aegis-Capability-Token": headers.capabilityId } : {}),
+      },
+      body: JSON.stringify(rpcPayload),
+    }),
+  simulateMcpRugPull: (payload: {
+    organization_id: string;
+    task_id: string;
+    agent_id: string;
+    capability_id?: string;
+    tool_name?: string;
+  }) => apiFetch<Record<string, unknown>>("/mcp/simulate-rug-pull", { method: "POST", body: JSON.stringify(payload) }),
+
+  // V2 HITL Approvals endpoints
+  listApprovals: (orgId: string, status?: string) => {
+    const q = status ? `&status=${encodeURIComponent(status)}` : "";
+    return apiFetch<ApprovalRequestItem[]>(`/approvals?organization_id=${encodeURIComponent(orgId)}${q}`);
+  },
+  resolveApproval: (
+    approvalId: string,
+    payload: { organization_id: string; reviewer_user_id: string; decision: "APPROVE" | "REJECT"; reviewer_note: string }
+  ) => apiFetch<Record<string, unknown>>(`/approvals/${approvalId}/resolve`, { method: "POST", body: JSON.stringify(payload) }),
+
   simulateScenario: (orgId: string, userId: string, scenarioName: string) =>
     apiFetch<{ scenario: string; task_id: string; outcome: string; steps: Array<Record<string, unknown>> }>(
       "/experiments/simulate-scenario",
@@ -113,10 +172,15 @@ export const api = {
         }),
       }
     ),
-  runBenchmarks: (orgId: string, userId: string, repeats = 2) =>
+  runBenchmarks: (orgId: string, userId: string, numTrials = 250, includeAblations = true) =>
     apiFetch<{ runs: Array<Record<string, unknown>> }>("/experiments", {
       method: "POST",
-      body: JSON.stringify({ organization_id: orgId, owner_user_id: userId, repeats }),
+      body: JSON.stringify({
+        organization_id: orgId,
+        owner_user_id: userId,
+        num_trials: numTrials,
+        include_ablations: includeAblations,
+      }),
     }),
   listExperiments: (orgId: string) =>
     apiFetch<ExperimentItem[]>(`/experiments?organization_id=${encodeURIComponent(orgId)}`),

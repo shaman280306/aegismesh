@@ -7,26 +7,26 @@
 }
 
 body {
-  background-color: #090d16;
+  background-color: #070709;
   color: #e2e8f0;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Custom scrollbar for cybersecurity console aesthetic */
+/* Institutional Obsidian & Tungsten scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #070709;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #1c1e26;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #2e3240;
 }

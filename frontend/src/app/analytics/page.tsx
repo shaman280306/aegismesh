@@ -116,11 +116,11 @@ export default function AnalyticsPage() {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={report.feature_importances} layout="vertical" margin={{ left: 160 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                    <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                    <YAxis dataKey="feature" type="category" tick={{ fill: "#cbd5e1", fontSize: 11 }} width={150} />
-                    <Tooltip contentStyle={{ backgroundColor: "#0F1623", borderColor: "#1E293B", fontSize: 12 }} />
-                    <Bar dataKey="importance" fill="#06B6D4" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1C1E26" />
+                    <XAxis type="number" tick={{ fill: "#94A3B8", fontSize: 11 }} />
+                    <YAxis dataKey="feature" type="category" tick={{ fill: "#E2E8F0", fontSize: 11 }} width={150} />
+                    <Tooltip contentStyle={{ backgroundColor: "#0E0F13", borderColor: "#1C1E26", fontSize: 12 }} />
+                    <Bar dataKey="importance" fill="#F59E0B" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

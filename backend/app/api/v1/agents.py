@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.authz import CurrentActor, require_role
+from app.core.exceptions import TenantIsolationError
 from app.database.models import Capability
 from app.database.session import get_db
 from app.identity.service import IdentityService
@@ -93,6 +95,13 @@ def get_agent(agent_id: str, organization_id: str = Query(...), db: Session = De
 
 
 @router.post("/{agent_id}/revoke")
-def revoke_agent(agent_id: str, body: RevokeAgentRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def revoke_agent(
+    agent_id: str,
+    body: RevokeAgentRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
+        raise TenantIsolationError("Cross-tenant agent revocation denied")
     agent = IdentityService.revoke_agent(db, body.organization_id, agent_id, reason=body.reason)
     return _serialize_agent(agent)

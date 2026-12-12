@@ -21,6 +21,7 @@ htmlcov/
 *.sqlite3
 *.db-journal
 *.db-wal
+*.db-shm
 
 # Node / Next.js
 frontend/node_modules/
@@ -28,6 +29,7 @@ frontend/.next/
 frontend/out/
 frontend/dist/
 npm-debug.log*
+*.tsbuildinfo
 
 # OS / IDE
 .DS_Store

@@ -1,11 +1,12 @@
-"""Experiment benchmarking & live Attack Lab simulation endpoints."""
+"""Experiment benchmarking, ablation, statistical export, and Attack Lab endpoints."""
 
 import sys
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 _REPO_ROOT = str(Path(__file__).resolve().parents[4])
@@ -15,7 +16,11 @@ if _REPO_ROOT not in sys.path:
 from app.core.exceptions import ResourceNotFoundError, TenantIsolationError
 from app.database.models import Experiment, ExperimentResult
 from app.database.session import get_db
-from simulator.runner.benchmark_runner import DEFENSE_MODES, run_benchmark_experiment
+from simulator.runner.benchmark_runner import (
+    export_experiments_csv,
+    export_experiments_latex,
+    run_benchmark_experiment,
+)
 from simulator.scenarios import run_named_scenario
 
 router = APIRouter(prefix="/experiments", tags=["experiments"])
@@ -24,20 +29,23 @@ router = APIRouter(prefix="/experiments", tags=["experiments"])
 class RunBenchmarkRequest(BaseModel):
     organization_id: str
     owner_user_id: str
-    defense_modes: list[str] = Field(default_factory=lambda: list(DEFENSE_MODES))
+    defense_modes: list[str] | None = None
     seed: int = 42
-    repeats: int = Field(default=2, ge=1, le=10)
-    name_prefix: str = "AegisMesh Comparative Benchmark"
+    repeats: int | None = None
+    num_trials: int = 250
+    include_ablations: bool | None = None
+    name_prefix: str = "AegisMesh Statistical Benchmark"
 
 
 class SimulateScenarioRequest(BaseModel):
     organization_id: str
     owner_user_id: str
-    scenario_name: str  # benign_research | indirect_injection | privilege_escalation | delegation_replay | message_tampering
+    scenario_name: str
 
 
 def _serialize_experiment(exp: Experiment, results: list[ExperimentResult]) -> dict[str, Any]:
     metrics = {r.metric_name: r.metric_value for r in results}
+    ci_map = {r.metric_name: r.details_json for r in results if r.details_json}
     sample_size = results[0].sample_size if results else 0
     return {
         "id": exp.id,
@@ -51,12 +59,14 @@ def _serialize_experiment(exp: Experiment, results: list[ExperimentResult]) -> d
         "status": exp.status,
         "sample_size": sample_size,
         "metrics": metrics,
+        "confidence_intervals": ci_map,
         "created_at": exp.created_at.isoformat(),
     }
 
 
 @router.post("")
 def launch_benchmark(body: RunBenchmarkRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    inc_ablations = body.include_ablations if body.include_ablations is not None else (body.repeats is None)
     runs = run_benchmark_experiment(
         db=db,
         organization_id=body.organization_id,
@@ -64,6 +74,8 @@ def launch_benchmark(body: RunBenchmarkRequest, db: Session = Depends(get_db)) -
         defense_modes=body.defense_modes,
         seed=body.seed,
         repeats=body.repeats,
+        num_trials=body.num_trials,
+        include_ablations=inc_ablations,
         name_prefix=body.name_prefix,
     )
     return {"runs": runs}
@@ -94,6 +106,26 @@ def list_experiments(organization_id: str = Query(...), db: Session = Depends(ge
     return out
 
 
+@router.get("/export-suite")
+def export_suite(
+    organization_id: str = Query(...),
+    format: str = Query(default="csv"),
+    db: Session = Depends(get_db),
+):
+    all_exps = list_experiments(organization_id=organization_id, db=db)
+    latest_by_mode: dict[str, dict[str, Any]] = {}
+    for e in all_exps:
+        if e["defense_mode"] not in latest_by_mode:
+            latest_by_mode[e["defense_mode"]] = e
+    rows = list(latest_by_mode.values())
+    fmt = format.lower()
+    if fmt == "latex":
+        return PlainTextResponse(export_experiments_latex(rows), media_type="application/x-latex")
+    if fmt == "json":
+        return {"experiments": rows}
+    return PlainTextResponse(export_experiments_csv(rows), media_type="text/csv")
+
+
 @router.get("/{experiment_id}")
 def get_experiment(
     experiment_id: str,
@@ -107,3 +139,19 @@ def get_experiment(
         raise TenantIsolationError("Cross-tenant access to experiment denied")
     res = db.query(ExperimentResult).filter(ExperimentResult.experiment_id == exp.id).all()
     return _serialize_experiment(exp, res)
+
+
+@router.get("/{experiment_id}/export")
+def export_single_experiment(
+    experiment_id: str,
+    organization_id: str = Query(...),
+    format: str = Query(default="csv"),
+    db: Session = Depends(get_db),
+):
+    data = get_experiment(experiment_id=experiment_id, organization_id=organization_id, db=db)
+    fmt = format.lower()
+    if fmt == "latex":
+        return PlainTextResponse(export_experiments_latex([data]), media_type="application/x-latex")
+    if fmt == "json":
+        return data
+    return PlainTextResponse(export_experiments_csv([data]), media_type="text/csv")

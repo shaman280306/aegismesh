@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
     aegis_secret_key: str = "dev-local-ephemeral-secret-key-aegismesh-2026"
     aegis_key_dir: str = str(_ROOT_DIR / "backend" / "runtime_keys")
+    require_auth: bool = False
+    rate_limit_capacity: int = 120
+    rate_limit_refill_per_sec: float = 20.0
 
     model_config = SettingsConfigDict(
         env_file=(str(_ROOT_DIR / ".env"), str(_ROOT_DIR / "backend" / ".env")),

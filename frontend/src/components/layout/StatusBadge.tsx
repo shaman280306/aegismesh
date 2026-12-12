@@ -6,21 +6,27 @@ const TONE_CLASSES: Record<string, string> = {
   ALLOW: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
   EXECUTED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
   ACTIVE: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  APPROVED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  PINNED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
   COMPLETED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
   VALID: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
   VERIFIED_INTERNAL: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
-  TRUSTED_PRINCIPAL: "bg-cyanAccent/10 text-cyanAccent border-cyanAccent/30",
-  HUMAN_APPROVED: "bg-cyanAccent/10 text-cyanAccent border-cyanAccent/30",
-  UNTRUSTED_EXTERNAL: "bg-amberTaint/10 text-amberTaint border-amberTaint/30",
+  TRUSTED_PRINCIPAL: "bg-steelPlatinum/10 text-steelPlatinum border-steelPlatinum/30",
+  HUMAN_APPROVED: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  UNTRUSTED_EXTERNAL: "bg-amberGold/10 text-amberGold border-amberGold/30",
   TAINTED_INJECTION: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
-  REQUIRE_APPROVAL: "bg-amberTaint/10 text-amberTaint border-amberTaint/30",
-  PENDING_APPROVAL: "bg-amberTaint/10 text-amberTaint border-amberTaint/30",
-  COMPROMISED_CONTAINED: "bg-amberTaint/10 text-amberTaint border-amberTaint/30",
-  HIGH: "bg-amberTaint/10 text-amberTaint border-amberTaint/30",
+  REQUIRE_APPROVAL: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  PENDING_APPROVAL: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  PENDING: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  COMPROMISED_CONTAINED: "bg-amberGold/10 text-amberGold border-amberGold/30",
+  HIGH: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  MEDIUM: "bg-steelPlatinum/10 text-steelPlatinum border-borderSubtle",
+  LOW: "bg-slateElevated text-steelMuted border-borderSubtle",
   DENY: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   BLOCKED_BY_POLICY: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   REJECTED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   REVOKED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  QUARANTINED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   CRITICAL: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   TAMPERED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
 };
@@ -28,7 +34,7 @@ const TONE_CLASSES: Record<string, string> = {
 export function StatusBadge({ label }: { label: string }) {
   const cls =
     TONE_CLASSES[label?.toUpperCase()] ||
-    "bg-slateElevated text-slate-300 border-borderSubtle";
+    "bg-slateElevated text-steelMuted border-borderSubtle";
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${cls}`}

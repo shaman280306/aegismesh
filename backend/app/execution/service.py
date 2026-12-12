@@ -12,6 +12,7 @@ if _REPO_ROOT not in sys.path:
 
 from simulator.environments.sandbox_store import SandboxStore  # noqa: E402
 
+from app.approvals.service import ApprovalService
 from app.audit.service import HashChainService
 from app.authorization.service import AuthorizationService
 from app.database.models import ExecutionEvent
@@ -117,11 +118,32 @@ class ExecutionService:
             state_diff_summary=diff_summary,
         )
 
+        approval_req = None
+        if eval_result.decision == "REQUIRE_APPROVAL":
+            app_row = ApprovalService.create_approval_request(
+                db=db,
+                organization_id=organization_id,
+                task_id=task_id,
+                decision_id=decision_rec.id,
+                agent_id=agent_id,
+                action=action,
+                resource=resource,
+                request_payload=payload,
+                taint_context=eval_result.provenance_summary,
+            )
+            approval_req = {
+                "id": app_row.id,
+                "status": app_row.status,
+                "action": app_row.action,
+                "resource": app_row.resource,
+            }
+
         return {
             "execution": exec_event,
             "decision": decision_rec,
             "effect": effect,
             "tool_output": tool_output,
+            "approval_request": approval_req,
         }
 
     @staticmethod

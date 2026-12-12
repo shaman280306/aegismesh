@@ -264,6 +264,48 @@ class ExperimentResult(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
 
 
+class McpToolManifest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Pinned canonical SHA-256 descriptor manifests for MCP tools (rug-pull defense)."""
+
+    __tablename__ = "mcp_tool_manifests"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "server_name", "tool_name", name="uq_mcp_manifest_org_srv_tool"),
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    server_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    input_schema: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    descriptor_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    risk_tier: Mapped[str] = mapped_column(String(32), default="MEDIUM", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="PINNED", nullable=False)
+
+
+class ApprovalRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Human-in-the-Loop (HITL) approval queue for REQUIRE_APPROVAL policy holds."""
+
+    __tablename__ = "approval_requests"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=False, index=True)
+    decision_id: Mapped[str] = mapped_column(String(36), ForeignKey("policy_decisions.id"), nullable=False, index=True)
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    request_payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    taint_context: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="PENDING", nullable=False, index=True)
+    reviewer_user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    override_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 

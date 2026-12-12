@@ -27,33 +27,35 @@ function CustomDeagNode({ data }: NodeProps) {
 
   let borderClass = "border-borderSubtle bg-slatePanel";
   if (tainted || execStatus === "BLOCKED_BY_POLICY") {
-    borderClass = "border-crimsonBlocked/60 bg-crimsonBlocked/5";
+    borderClass = "border-crimsonBlocked/70 bg-crimsonBlocked/5";
+  } else if (execStatus === "PENDING_APPROVAL") {
+    borderClass = "border-amberGold/70 bg-amberGold/5";
   } else if (execStatus === "EXECUTED" || mutated) {
-    borderClass = "border-emeraldVerified/60 bg-emeraldVerified/5";
+    borderClass = "border-emeraldVerified/65 bg-emeraldVerified/5";
   } else if (kind === "AGENT") {
-    borderClass = "border-cyanAccent/40 bg-slatePanel";
+    borderClass = "border-amberGold/40 bg-slatePanel";
   } else if (kind === "PRINCIPAL" || kind === "TASK") {
-    borderClass = "border-cobaltAccent/50 bg-slatePanel";
+    borderClass = "border-steelPlatinum/40 bg-slatePanel";
   }
 
   return (
-    <div className={`min-w-[200px] max-w-[240px] rounded-lg border px-3 py-2.5 shadow-lg ${borderClass}`}>
-      <Handle type="target" position={Position.Left} className="!bg-cyanAccent !w-2 !h-2" />
+    <div className={`min-w-[210px] max-w-[250px] rounded-lg border px-3.5 py-2.5 shadow-xl ${borderClass}`}>
+      <Handle type="target" position={Position.Left} className="!bg-amberGold !w-2 !h-2" />
       <div className="flex items-center justify-between gap-2 mb-1">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-steelMuted">
           {String(data.role_type || kind)}
         </span>
         {tainted && <StatusBadge label="TAINTED" />}
         {execStatus && <StatusBadge label={execStatus} />}
         {kind === "RESOURCE" && data.before_state_hash ? (
-          <StatusBadge label={mutated ? "MUTATED" : "UNCHANGED"} />
+          <StatusBadge label={mutated ? "MUTATED" : "INTACT"} />
         ) : null}
       </div>
-      <div className="text-xs font-semibold text-slate-100 truncate">{String(data.label)}</div>
+      <div className="text-xs font-semibold text-steelPlatinum truncate">{String(data.label)}</div>
       {data.identity_uri ? (
-        <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">{String(data.identity_uri)}</div>
+        <div className="text-[10px] font-mono text-steelMuted truncate mt-0.5">{String(data.identity_uri)}</div>
       ) : null}
-      <Handle type="source" position={Position.Right} className="!bg-cyanAccent !w-2 !h-2" />
+      <Handle type="source" position={Position.Right} className="!bg-amberGold !w-2 !h-2" />
     </div>
   );
 }
@@ -69,10 +71,10 @@ const NODE_TYPES = {
 function layoutGraph(rawNodes: DeagGraphResponse["nodes"], rawEdges: DeagGraphResponse["edges"]) {
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: "LR", nodesep: 45, ranksep: 90 });
+  g.setGraph({ rankdir: "LR", nodesep: 48, ranksep: 95 });
 
   for (const n of rawNodes) {
-    g.setNode(n.id, { width: 230, height: 74 });
+    g.setNode(n.id, { width: 240, height: 78 });
   }
   for (const e of rawEdges) {
     g.setEdge(e.source, e.target);
@@ -84,7 +86,7 @@ function layoutGraph(rawNodes: DeagGraphResponse["nodes"], rawEdges: DeagGraphRe
     return {
       id: n.id,
       type: n.type in NODE_TYPES ? n.type : "agentNode",
-      position: { x: (pos?.x ?? 0) - 115, y: (pos?.y ?? 0) - 37 },
+      position: { x: (pos?.x ?? 0) - 120, y: (pos?.y ?? 0) - 39 },
       data: n.data,
     };
   });
@@ -93,18 +95,18 @@ function layoutGraph(rawNodes: DeagGraphResponse["nodes"], rawEdges: DeagGraphRe
     const labelStr = String(e.label || "");
     const integrity = String(e.data?.integrity_label || "");
     const status = String(e.data?.status || e.data?.execution_status || "");
-    let stroke = "#3B82F6";
+    let stroke = "#94A3B8";
     let animated = false;
 
     if (integrity === "TAINTED_INJECTION" || status === "REJECTED" || status === "BLOCKED_BY_POLICY") {
-      stroke = "#EF4444";
+      stroke = "#F43F5E";
       animated = true;
-    } else if (integrity === "UNTRUSTED_EXTERNAL") {
+    } else if (integrity === "UNTRUSTED_EXTERNAL" || integrity === "HUMAN_APPROVED" || status === "PENDING_APPROVAL") {
       stroke = "#F59E0B";
     } else if (integrity === "VERIFIED_INTERNAL" || e.data?.state_mutated === true || status === "EXECUTED") {
       stroke = "#10B981";
     } else if (integrity === "TRUSTED_PRINCIPAL") {
-      stroke = "#06B6D4";
+      stroke = "#E2E8F0";
     }
 
     return {
@@ -114,8 +116,8 @@ function layoutGraph(rawNodes: DeagGraphResponse["nodes"], rawEdges: DeagGraphRe
       label: labelStr,
       animated,
       style: { stroke, strokeWidth: 1.8, strokeDasharray: status === "REJECTED" ? "5 4" : undefined },
-      labelStyle: { fill: "#cbd5e1", fontSize: 10, fontFamily: "monospace" },
-      labelBgStyle: { fill: "#0F1623", fillOpacity: 0.9 },
+      labelStyle: { fill: "#E2E8F0", fontSize: 10, fontFamily: "monospace" },
+      labelBgStyle: { fill: "#0E0F13", fillOpacity: 0.92 },
       markerEnd: { type: MarkerType.ArrowClosed, color: stroke },
       data: e.data,
     };
@@ -130,7 +132,26 @@ export function DeagFlowGraph({ graph }: { graph: DeagGraphResponse }) {
   const { nodes, edges } = useMemo(() => layoutGraph(graph.nodes, graph.edges), [graph]);
 
   return (
-    <div className="relative h-[560px] w-full rounded-lg border border-borderSubtle bg-obsidian overflow-hidden">
+    <div className="relative h-[580px] w-full rounded-lg border border-borderSubtle bg-obsidian overflow-hidden">
+      <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 rounded-md border border-borderSubtle bg-slatePanel/90 backdrop-blur px-3 py-1.5 text-[10px] font-mono">
+        <span className="flex items-center gap-1.5 text-steelPlatinum">
+          <span className="h-2 w-2 rounded-full bg-steelPlatinum" />
+          TRUSTED_PRINCIPAL
+        </span>
+        <span className="flex items-center gap-1.5 text-amberGold">
+          <span className="h-2 w-2 rounded-full bg-amberGold" />
+          UNTRUSTED / HITL
+        </span>
+        <span className="flex items-center gap-1.5 text-crimsonBlocked">
+          <span className="h-2 w-2 rounded-full bg-crimsonBlocked" />
+          TAINTED / BLOCKED
+        </span>
+        <span className="flex items-center gap-1.5 text-emeraldVerified">
+          <span className="h-2 w-2 rounded-full bg-emeraldVerified" />
+          VERIFIED / MUTATED
+        </span>
+      </div>
+
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -143,11 +164,11 @@ export function DeagFlowGraph({ graph }: { graph: DeagGraphResponse }) {
           setSelected({ title: `Edge: ${String(edge.label || edge.id)}`, payload: (edge.data || {}) as Record<string, unknown> })
         }
       >
-        <Background color="#1E293B" gap={20} />
-        <Controls className="!bg-slatePanel !border-borderSubtle !text-slate-200" />
+        <Background color="#1C1E26" gap={20} />
+        <Controls className="!bg-slatePanel !border-borderSubtle !text-steelPlatinum" />
         <MiniMap
-          nodeColor={(n) => (n.data?.tainted ? "#EF4444" : "#06B6D4")}
-          maskColor="rgba(9, 13, 22, 0.75)"
+          nodeColor={(n) => (n.data?.tainted ? "#F43F5E" : "#F59E0B")}
+          maskColor="rgba(7, 7, 9, 0.78)"
           className="!bg-slatePanel !border-borderSubtle"
         />
       </ReactFlow>
@@ -155,12 +176,12 @@ export function DeagFlowGraph({ graph }: { graph: DeagGraphResponse }) {
       {selected && (
         <div className="absolute top-3 right-3 bottom-3 w-80 rounded-lg border border-borderSubtle bg-slatePanel/95 backdrop-blur p-4 overflow-y-auto shadow-2xl z-10">
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-semibold text-cyanAccent truncate">{selected.title}</h4>
-            <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-200">
+            <h4 className="text-xs font-semibold text-amberGold truncate">{selected.title}</h4>
+            <button onClick={() => setSelected(null)} className="text-steelMuted hover:text-steelPlatinum">
               <X className="h-4 w-4" />
             </button>
           </div>
-          <pre className="text-[11px] font-mono text-slate-300 whitespace-pre-wrap break-all bg-obsidian p-3 rounded border border-borderSubtle">
+          <pre className="text-[11px] font-mono text-steelPlatinum whitespace-pre-wrap break-all bg-obsidian p-3 rounded border border-borderSubtle">
             {JSON.stringify(selected.payload, null, 2)}
           </pre>
         </div>

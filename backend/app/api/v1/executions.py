@@ -82,6 +82,7 @@ def execute_action(body: ExecuteActionRequest, db: Session = Depends(get_db)) ->
             else eff
         ),
         "tool_output": out["tool_output"],
+        "approval_request": out.get("approval_request"),
     }
 
 
