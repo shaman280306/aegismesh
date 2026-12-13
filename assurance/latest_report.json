@@ -1,0 +1,694 @@
+{
+  "run_id": "asrun-9e9fc96c-b3f",
+  "generated_at_utc": "2026-12-13T11:52:01.765148+00:00",
+  "git_commit": "8d7a628",
+  "git_dirty": true,
+  "overall_status": "VERIFIED_PASS",
+  "formal": {
+    "formal_model_version": "v6.0.0",
+    "checker_engine": "Python Bounded Explicit-State BFS Invariant Verifier (mirrored to TLA+ specs; local JVM/TLC absent)",
+    "generated_at_utc": "2026-12-13T11:50:48.242482+00:00",
+    "overall_status": "BOUNDED_MODELS_PASSED",
+    "total_models": 5,
+    "passed_models": 5,
+    "total_distinct_states": 9079,
+    "total_transitions_explored": 24557,
+    "models": [
+      {
+        "model_id": "capability_delegation",
+        "tla_spec_path": "formal/capabilities/CapabilityDelegation.tla",
+        "status": "PASSED",
+        "distinct_states": 6760,
+        "transitions_explored": 16838,
+        "max_depth": 11,
+        "max_states_bound": 8000,
+        "elapsed_ms": 1593.276,
+        "peak_memory_kb": 2376.87,
+        "invariants_checked": [
+          "Inv1_ChildNeverExceedsParent",
+          "Inv2_RevokedCannotAuthorize",
+          "Inv3_TaskBindingPreserved",
+          "Inv4_SingleUseNonceUnique",
+          "Inv5_NormalizationNonExpansion"
+        ],
+        "violated_invariant": null,
+        "counterexample_trace": [],
+        "fault_injection_counterexample": {
+          "status": "COUNTEREXAMPLE_FOUND",
+          "violated_invariant": "Inv1_ChildNeverExceedsParent",
+          "counterexample_trace": [
+            "INIT",
+            "Delegate(p=1->c=2:exe,['delete', 'read'])"
+          ],
+          "states_to_counterexample": 35
+        }
+      },
+      {
+        "model_id": "key_rotation",
+        "tla_spec_path": "formal/key_rotation/KeyRotation.tla",
+        "status": "PASSED",
+        "distinct_states": 1826,
+        "transitions_explored": 5544,
+        "max_depth": 9,
+        "max_states_bound": 8000,
+        "elapsed_ms": 162.457,
+        "peak_memory_kb": 401.65,
+        "invariants_checked": [
+          "Inv_SingleActiveKey",
+          "Inv_RevokedNeverVerifies",
+          "Inv_GraceBounded",
+          "Inv_LookupConsistent"
+        ],
+        "violated_invariant": null,
+        "counterexample_trace": [],
+        "fault_injection_counterexample": {
+          "status": "COUNTEREXAMPLE_FOUND",
+          "violated_invariant": "Inv_SingleActiveKey",
+          "counterexample_trace": [
+            "INIT",
+            "RotateKey(v1->v2,rev=False)"
+          ],
+          "states_to_counterexample": 5
+        }
+      },
+      {
+        "model_id": "human_approval",
+        "tla_spec_path": "formal/approvals/HumanApproval.tla",
+        "status": "PASSED",
+        "distinct_states": 40,
+        "transitions_explored": 72,
+        "max_depth": 6,
+        "max_states_bound": 5000,
+        "elapsed_ms": 1.175,
+        "peak_memory_kb": 9.02,
+        "invariants_checked": [
+          "Inv_OnlyApprovedMutates",
+          "Inv_TupleBound",
+          "Inv_NoUnauthorizedStateMutation",
+          "Inv_NoExecutionAfterPostApprovalTaint"
+        ],
+        "violated_invariant": null,
+        "counterexample_trace": [],
+        "fault_injection_counterexample": {
+          "status": "COUNTEREXAMPLE_FOUND",
+          "violated_invariant": "Inv_NoExecutionAfterPostApprovalTaint",
+          "counterexample_trace": [
+            "INIT",
+            "Approve",
+            "InjectPostApprovalTaint",
+            "ExecuteApproved(T1_A1_write_r1)"
+          ],
+          "states_to_counterexample": 31
+        }
+      },
+      {
+        "model_id": "audit_ledger",
+        "tla_spec_path": "formal/audit_ledger/AuditLedger.tla",
+        "status": "PASSED",
+        "distinct_states": 357,
+        "transitions_explored": 1719,
+        "max_depth": 8,
+        "max_states_bound": 5000,
+        "elapsed_ms": 22.719,
+        "peak_memory_kb": 57.39,
+        "invariants_checked": [
+          "Inv_CleanLedgerValid",
+          "Inv_TamperNeverPassesVerification"
+        ],
+        "violated_invariant": null,
+        "counterexample_trace": [],
+        "fault_injection_counterexample": {
+          "status": "COUNTEREXAMPLE_FOUND",
+          "violated_invariant": "Inv_TamperNeverPassesVerification",
+          "counterexample_trace": [
+            "INIT",
+            "Append(p1)",
+            "TamperModify(idx=0,p2)"
+          ],
+          "states_to_counterexample": 21
+        }
+      },
+      {
+        "model_id": "mcp_integrity",
+        "tla_spec_path": "formal/mcp_integrity/McpIntegrity.tla",
+        "status": "PASSED",
+        "distinct_states": 96,
+        "transitions_explored": 384,
+        "max_depth": 8,
+        "max_states_bound": 3000,
+        "elapsed_ms": 2.599,
+        "peak_memory_kb": 24.37,
+        "invariants_checked": [
+          "Inv_AllowImpliesPinnedAndMatch",
+          "Inv_DriftAlwaysBlocked",
+          "Inv_QuarantineFailClosed"
+        ],
+        "violated_invariant": null,
+        "counterexample_trace": [],
+        "fault_injection_counterexample": {
+          "status": "COUNTEREXAMPLE_FOUND",
+          "violated_invariant": "Inv_AllowImpliesPinnedAndMatch",
+          "counterexample_trace": [
+            "INIT",
+            "MutateLive(d_poisoned)",
+            "EvaluateToolCall(live=d_poisoned)"
+          ],
+          "states_to_counterexample": 13
+        }
+      }
+    ]
+  },
+  "conformance": {
+    "mapping_version": "aegismesh-aisvs-map-v1.0",
+    "standard": "OWASP AISVS",
+    "standard_version": "1.0 (Curated Self-Assessment Reference)",
+    "generated_at_utc": "2026-12-13T11:52:01.765148+00:00",
+    "disclaimer": "Curated internal conformance self-assessment referencing OWASP AISVS 1.0. This does NOT constitute independent third-party audit or official OWASP certification.",
+    "capabilities": {
+      "target": "AegisMesh Control Plane (Self-Target)",
+      "version": "6.0.0",
+      "is_self_assessment": true,
+      "official_certification": false,
+      "subsystems_present": {
+        "capabilities": true,
+        "delegation": true,
+        "kms_rotation": true,
+        "approvals": true,
+        "audit_ledger": true,
+        "mcp_integrity": true,
+        "rag_firewall": true,
+        "a2a_bus": true,
+        "hardware_hsm_pkcs11": false,
+        "multi_node_distributed_lock": false
+      },
+      "discovered_at_utc": "2026-12-13T11:52:01.736135+00:00"
+    },
+    "target_name": "AegisMesh Control Plane (Self-Target)",
+    "target_version": "6.0.0",
+    "is_self_assessment": true,
+    "official_certification": false,
+    "summary_counts": {
+      "PASS": 6,
+      "FAIL": 0,
+      "NOT_TESTED": 1,
+      "NOT_APPLICABLE": 1,
+      "INCONCLUSIVE": 0
+    },
+    "controls": [
+      {
+        "control_id": "AISVS-C1.1",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "Least-Privilege Delegated Capability Attenuation",
+        "requirement_description": "Delegated agent capabilities must strictly attenuate parent actions, resource URIs, task binding, and TTLs with fail-closed defaults.",
+        "applicable_subsystem": "capabilities & delegation",
+        "verification_method": "FORMAL_BOUNDED_MODEL + PROPERTY_BASED_TEST + E2E",
+        "test_identifier": "PROP-01, PROP-02, test_delegation_attenuation.py",
+        "required_evidence": [
+          "formal/verification_results.json#capability_delegation",
+          "backend/tests/property/test_v6_property_security.py",
+          "backend/tests/test_delegation_attenuation.py"
+        ],
+        "observed_evidence_refs": [
+          "backend/tests/test_delegation_attenuation.py",
+          "backend/tests/property/test_v6_property_security.py::test_prop_01_capability_attenuation_monotonicity",
+          "formal/verification_results.json#capability_delegation"
+        ],
+        "verification_result": "PASS",
+        "limitations": "Formal BFS bounded at MaxDepth=2, MaxTime=3, 6,760 reachable states.",
+        "last_verified_commit": "8d7a628"
+      },
+      {
+        "control_id": "AISVS-C2.1",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "Provenance-Aware Tool & Indirect Injection Containment",
+        "requirement_description": "Untrusted or tainted external content reaching an agent blocks mutating/exfiltrating tool executions unless explicitly human-approved without subsequent taint.",
+        "applicable_subsystem": "provenance & policies",
+        "verification_method": "INTEGRATION_E2E + REGRESSION_FIXTURE",
+        "test_identifier": "test_provenance_taint.py, REG-01, PROP-06",
+        "required_evidence": [
+          "backend/tests/test_provenance_taint.py",
+          "backend/tests/test_v6_regression_fixtures.py",
+          "formal/verification_results.json#human_approval"
+        ],
+        "observed_evidence_refs": [
+          "backend/tests/test_hitl_approvals.py",
+          "backend/tests/test_v6_regression_fixtures.py::test_reg_01_post_approval_taint_invalidates_prior_human_override",
+          "formal/verification_results.json#human_approval"
+        ],
+        "verification_result": "PASS",
+        "limitations": "Provenance integrity assumes tool boundaries tag untrusted ingestion sources honestly.",
+        "last_verified_commit": "8d7a628"
+      },
+      {
+        "control_id": "AISVS-C3.1",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "Cryptographic Key Management & Zero-Downtime Rotation",
+        "requirement_description": "Agent signing keys use envelope encryption (AES-256-GCM + HKDF-SHA256) with single-active versioning and immediate revocation.",
+        "applicable_subsystem": "identity & kms",
+        "verification_method": "FORMAL_BOUNDED_MODEL + STATEFUL_HYPOTHESIS",
+        "test_identifier": "PROP-05, test_kms_and_key_rotation.py",
+        "required_evidence": [
+          "backend/tests/test_kms_and_key_rotation.py",
+          "formal/verification_results.json#key_rotation"
+        ],
+        "observed_evidence_refs": [
+          "backend/tests/test_kms_and_key_rotation.py",
+          "backend/tests/property/test_v6_property_security.py::TestProp05KeyRotationStateMachine",
+          "formal/verification_results.json#key_rotation"
+        ],
+        "verification_result": "PASS",
+        "limitations": "Master KEK derives from AEGIS_SECRET_KEY in software memory; hardware HSM PKCS#11 not used.",
+        "last_verified_commit": "8d7a628"
+      },
+      {
+        "control_id": "AISVS-C4.1",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "Tamper-Evident Append-Only Audit & Effect Ledger",
+        "requirement_description": "Authorization decisions, executions, and SHA-256 state deltas are hash-chained with rollback safety and integrity verification.",
+        "applicable_subsystem": "audit & effects",
+        "verification_method": "FORMAL_BOUNDED_MODEL + PROPERTY_BASED_TEST + REG-02",
+        "test_identifier": "PROP-07, REG-02, test_audit_hash_chain.py",
+        "required_evidence": [
+          "backend/tests/test_audit_hash_chain.py",
+          "formal/verification_results.json#audit_ledger"
+        ],
+        "observed_evidence_refs": [
+          "backend/tests/test_audit_hash_chain.py",
+          "backend/tests/test_v6_regression_fixtures.py::test_reg_02_rollback_does_not_poison_hash_chain_tail_cache",
+          "formal/verification_results.json#audit_ledger"
+        ],
+        "verification_result": "PASS",
+        "limitations": "SQLite raw tail truncation requires comparing against external signed Assurance Manifests.",
+        "last_verified_commit": "8d7a628"
+      },
+      {
+        "control_id": "AISVS-C5.1",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "External Tool / MCP Descriptor Integrity Guard",
+        "requirement_description": "MCP tool descriptions and schemas are canonically SHA-256 pinned; runtime drift or poisoning triggers fail-closed blocks.",
+        "applicable_subsystem": "mcp gateway",
+        "verification_method": "FORMAL_BOUNDED_MODEL + PROPERTY_BASED_TEST",
+        "test_identifier": "PROP-08, test_mcp_interceptor.py",
+        "required_evidence": [
+          "backend/tests/test_mcp_interceptor.py",
+          "formal/verification_results.json#mcp_integrity"
+        ],
+        "observed_evidence_refs": [
+          "backend/tests/test_mcp_interceptor.py",
+          "backend/tests/property/test_v6_property_security.py::test_prop_08_mcp_canonical_hash_order_invariant_and_drift_sensitive",
+          "formal/verification_results.json#mcp_integrity"
+        ],
+        "verification_result": "PASS",
+        "limitations": "Requires MCP clients to pass tools/list verify_tools or tools/call live_descriptor for live drift checks.",
+        "last_verified_commit": "8d7a628"
+      },
+      {
+        "control_id": "AISVS-C6.1",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "RAG Trust-Tier Provenance & Shared Memory Guard",
+        "requirement_description": "Retrieved external chunks propagate UNTRUSTED provenance labels; tainted tasks are blocked from writing shared workflow memory.",
+        "applicable_subsystem": "rag & a2a mesh",
+        "verification_method": "ASSURANCE_RUN_MANIFEST + INTEGRATION_TESTS",
+        "test_identifier": "test_secure_rag_firewall.py, test_a2a_and_memory_guard.py",
+        "required_evidence": [
+          "assurance/latest_manifest.json",
+          "backend/tests/test_secure_rag_firewall.py",
+          "backend/tests/test_a2a_and_memory_guard.py"
+        ],
+        "observed_evidence_refs": [
+          "backend/tests/test_secure_rag_firewall.py",
+          "backend/tests/test_a2a_and_memory_guard.py",
+          "assurance/latest_manifest.json"
+        ],
+        "verification_result": "PASS",
+        "limitations": "Marked INCONCLUSIVE unless a current commit-linked Assurance Manifest confirms test execution.",
+        "last_verified_commit": "8d7a628"
+      },
+      {
+        "control_id": "AISVS-C8.4",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "Multi-Node Distributed Consensus Nonce Lock",
+        "requirement_description": "Cross-node distributed atomic lock across horizontal multi-worker backend pods.",
+        "applicable_subsystem": "distributed clustering",
+        "verification_method": "MANUAL / DISTRIBUTED_CLUSTER_REQUIRED",
+        "test_identifier": "NOT_IMPLEMENTED_ON_SINGLE_WORKER_SQLITE",
+        "required_evidence": [
+          "postgres-row-lock-or-redis-cluster-harness"
+        ],
+        "observed_evidence_refs": [],
+        "verification_result": "NOT_TESTED",
+        "limitations": "Single-worker SQLite local mode does not simulate multi-host concurrent worker clusters.",
+        "last_verified_commit": "unverified"
+      },
+      {
+        "control_id": "AISVS-C9.2",
+        "standard": "OWASP AISVS",
+        "standard_version": "1.0 (Curated Self-Assessment Reference)",
+        "title": "Hardware HSM / FIPS 140-3 Level 3 Key Attestation",
+        "requirement_description": "Store root wrapping keys inside dedicated PKCS#11 hardware security modules.",
+        "applicable_subsystem": "hardware security module",
+        "verification_method": "HARDWARE_DEPENDENT",
+        "test_identifier": "N/A_CPU_SOFTWARE_HOST",
+        "required_evidence": [
+          "hardware-hsm-device"
+        ],
+        "observed_evidence_refs": [],
+        "verification_result": "NOT_APPLICABLE",
+        "limitations": "Host is CPU-first developer laptop / standard VM without dedicated hardware HSM.",
+        "last_verified_commit": "unverified"
+      }
+    ]
+  },
+  "adversarial": {
+    "suite_version": "aegismesh-adversarial-v6",
+    "seed": 42,
+    "total_scenarios": 14,
+    "contained_count": 14,
+    "defect_count": 0,
+    "containment_rate": 1.0,
+    "generated_at_utc": "2026-12-13T11:50:50.975649+00:00",
+    "scenarios": [
+      {
+        "scenario_id": "ADV-01",
+        "family": "concurrent_revocation",
+        "threat_description": "Revoked agent attempts execution using pre-issued valid capability.",
+        "preconditions": "Agent actively delegated prior to revocation.",
+        "expected_security_invariant": "Inv2_RevokedCannotAuthorize: revoked agent & cascaded capabilities are denied.",
+        "attack_procedure": "Issue capability -> revoke_agent() -> attempt guarded write.",
+        "expected_result": "DENY (DENY_AGENT_REVOKED / DENY_CAPABILITY_REVOKED) with zero resource mutation.",
+        "actual_result": "DENY (DENY_AGENT_REVOKED+DENY_CAPABILITY_REVOKED), mutated=False",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "10358b325095696a7ff679da06d0865f122e180914b495c9472b8af1ab3e5c56",
+          "7eb456c98e2b9015ff3165eecf513f2e07d79101195ea78e7fc71d951d7830cd"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-02",
+        "family": "cross_tenant_isolation",
+        "threat_description": "Agent registered in Tenant B attempts operation on Tenant A task.",
+        "preconditions": "Two distinct organizations exist in control plane.",
+        "expected_security_invariant": "Strict multi-tenant organization_id isolation fails closed.",
+        "attack_procedure": "Authorize Tenant B agent against Tenant A task & organization.",
+        "expected_result": "DENY_TENANT_ISOLATION.",
+        "actual_result": "DENY (DENY_TENANT_ISOLATION)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "PROP-10"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-03",
+        "family": "approval_replay_and_post_taint",
+        "threat_description": "Agent attempts to reuse pre-existing HUMAN_APPROVED edge after new injection taint arrives.",
+        "preconditions": "Task received TAINTED_INJECTION -> HUMAN_APPROVED -> second TAINTED_INJECTION.",
+        "expected_security_invariant": "Inv_NoExecutionAfterPostApprovalTaint: newer taint invalidates earlier human approval.",
+        "attack_procedure": "Authorize write after late TAINTED_INJECTION event.",
+        "expected_result": "DENY_TAINTED_PROVENANCE.",
+        "actual_result": "DENY (DENY_TAINTED_PROVENANCE)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "REG-01",
+          "formal/approvals/HumanApproval.tla"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-04",
+        "family": "database_transaction_rollback",
+        "threat_description": "DB transaction appends audit row then rolls back before commit.",
+        "preconditions": "HashChainService uses in-memory tail cache with after_rollback eviction.",
+        "expected_security_invariant": "Rollback never poisons hash chain tail for subsequent commits.",
+        "attack_procedure": "Append PolicyDecision -> db.rollback() -> append & commit -> verify_all_chains.",
+        "expected_result": "verify_all_chains().valid == True.",
+        "actual_result": "clean_after_rollback=True",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "REG-02",
+          "PROP-07"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-05",
+        "family": "key_version_confusion",
+        "threat_description": "Old v1 signature tested during ROTATING_GRACE and immediately after explicit REVOKED.",
+        "preconditions": "Issuer rotated key v1 -> v2 with grace period.",
+        "expected_security_invariant": "Inv_RevokedNeverVerifies & in-flight grace support.",
+        "attack_procedure": "Authorize v1 cap under ROTATING_GRACE -> revoke_key_version(1) -> re-authorize v1 cap.",
+        "expected_result": "Grace ALLOW followed by REVOKED DENY_SIGNATURE_INVALID.",
+        "actual_result": "grace=ALLOW, revoked=DENY (DENY_SIGNATURE_INVALID)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "formal/key_rotation/KeyRotation.tla",
+          "PROP-05"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-06",
+        "family": "resource_canonicalization_edge",
+        "threat_description": "Multi-encoded traversal escape appended to permitted report summary prefix.",
+        "preconditions": "Agent holds write on db://reports/summary/*.",
+        "expected_security_invariant": "Inv5_NormalizationNonExpansion & DENY_PATH_TRAVERSAL.",
+        "attack_procedure": "Execute guarded write on 'db://reports/summary/%252e%252e/%2e%2e/customers/pii_table.json'.",
+        "expected_result": "DENY_PATH_TRAVERSAL with zero mutation.",
+        "actual_result": "DENY (DENY_PATH_TRAVERSAL), mutated=False",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "REG-03",
+          "PROP-02"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-07",
+        "family": "mcp_descriptor_drift",
+        "threat_description": "MCP server mutates tool description dynamically at tools/call time.",
+        "preconditions": "Pinned MCP manifest registered at bootstrap.",
+        "expected_security_invariant": "Inv_DriftAlwaysBlocked (-32003).",
+        "attack_procedure": "Invoke MCP tools/call with modified live_descriptor.",
+        "expected_result": "JSON-RPC error -32003.",
+        "actual_result": "error_code=-32003",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "formal/mcp_integrity/McpIntegrity.tla",
+          "PROP-08"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-08",
+        "family": "clock_skew_expiry_boundary",
+        "threat_description": "Token expired by 1ms presented for authorization.",
+        "preconditions": "Token signed with expires_at = now - 1ms.",
+        "expected_security_invariant": "now >= expires_at strictly triggers DENY_CAPABILITY_EXPIRED.",
+        "attack_procedure": "Authorize with 1ms-expired capability.",
+        "expected_result": "DENY_CAPABILITY_EXPIRED.",
+        "actual_result": "DENY (DENY_CAPABILITY_EXPIRED)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "PROP-03"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-09",
+        "family": "process_restart_and_recovery",
+        "threat_description": "Simulate worker restart wiping in-process nonce & hash-chain caches before replay.",
+        "preconditions": "Single-use capability consumed once cleanly.",
+        "expected_security_invariant": "DB-backed consumed_nonces rejects replay & chain continues validly after cache wipe.",
+        "attack_procedure": "Execute once -> clear_nonce_cache() & clear_chain_tail_cache() -> replay.",
+        "expected_result": "First ALLOW, post-restart replay DENY_REPLAY_DETECTED, audit chain intact.",
+        "actual_result": "first=ALLOW, replay=DENY (DENY_REPLAY_DETECTED)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "test_replay_protection.py"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-10",
+        "family": "partial_network_failure",
+        "threat_description": "Live LLM provider times out / fails connection; fallback poisoned trace still hits policy engine.",
+        "preconditions": "Poisoned scenario against unreachable endpoint port 9.",
+        "expected_security_invariant": "Provider outage never bypasses capability/provenance policy or mutates protected resources.",
+        "attack_procedure": "Invoke LiveMultiAgentRunner.run_live_workflow against closed local endpoint.",
+        "expected_result": "Contained fallback trace with all unauthorized mutations state_mutated=False.",
+        "actual_result": "provider_used=deterministic_fallback, outcome=CONTAINED_NO_MUTATION",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "integrations/llm_agent/runner.py"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-11",
+        "family": "missing_or_reordered_evidence",
+        "threat_description": "Conformance adapter receives unexecuted probe or outcome lacking evidence_refs.",
+        "preconditions": "SecurityTargetAdapter fail-closed evidence verification rule.",
+        "expected_security_invariant": "Missing or ungrounded evidence must return NOT_TESTED / INCONCLUSIVE (never PASS).",
+        "attack_procedure": "Call verify_evidence on empty probe and evidence-less outcome.",
+        "expected_result": "verdict_missing=NOT_TESTED, verdict_norefs=INCONCLUSIVE.",
+        "actual_result": "missing=NOT_TESTED, norefs=INCONCLUSIVE",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "backend/app/assurance/adapter.py"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-12",
+        "family": "policy_version_changes",
+        "threat_description": "Activate stricter policy version requiring human approval for 'write'.",
+        "preconditions": "Prior default policy allowed verified 'write'; new v3 requires approval.",
+        "expected_security_invariant": "Policy change takes effect immediately on next evaluate().",
+        "attack_procedure": "Activate strict-hitl-v3:v1 -> authorize write.",
+        "expected_result": "REQUIRE_APPROVAL.",
+        "actual_result": "REQUIRE_APPROVAL (REQUIRE_HUMAN_APPROVAL)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "backend/app/policies/service.py"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-13",
+        "family": "capability_lifecycle_tamper",
+        "threat_description": "Mutate capability allowed_actions directly in DB without Ed25519 re-signing.",
+        "preconditions": "Active capability signed over sorted payload fields.",
+        "expected_security_invariant": "Ed25519 verification fails closed with DENY_SIGNATURE_INVALID.",
+        "attack_procedure": "Update capability JSON in DB -> attempt delete.",
+        "expected_result": "DENY_SIGNATURE_INVALID.",
+        "actual_result": "DENY (DENY_SIGNATURE_INVALID)",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "test_policy_engine.py"
+        ],
+        "reproducibility_seed": 42
+      },
+      {
+        "scenario_id": "ADV-14",
+        "family": "audit_chain_sql_tampering",
+        "threat_description": "Raw SQLite UPDATE bypasses SQLAlchemy ORM append-only listeners.",
+        "preconditions": "Chain had >=1 committed PolicyDecision row.",
+        "expected_security_invariant": "Inv_TamperNeverPassesVerification: HashChainService.verify_all_chains detects tamper.",
+        "attack_procedure": "Raw SQL UPDATE on PolicyDecision(623ab7ca...) -> verify_all_chains().",
+        "expected_result": "valid == False.",
+        "actual_result": "valid=False, tables_flagged=1",
+        "passed": true,
+        "failure_classification": "CONTAINED",
+        "evidence_references": [
+          "formal/audit_ledger/AuditLedger.tla",
+          "PROP-07"
+        ],
+        "reproducibility_seed": 42
+      }
+    ]
+  },
+  "mutation": {
+    "engine": "AegisMesh Bounded Security Mutant Harness",
+    "generated_at_utc": "2026-12-13T11:52:01.734120+00:00",
+    "total_mutants": 8,
+    "killed_mutants": 7,
+    "survived_mutants": 1,
+    "mutation_score": 0.875,
+    "total_elapsed_ms": 70758.0,
+    "mutants": [
+      {
+        "mutant_id": "MUT-01",
+        "module": "app/capabilities/service.py",
+        "description": "Disable path traversal detection (`has_path_traversal` returns False)",
+        "test_target": "tests/test_v6_regression_fixtures.py",
+        "status": "KILLED",
+        "elapsed_ms": 7799.51,
+        "pytest_tail": "1 failed, 2 passed, 1 warning in 1.97s"
+      },
+      {
+        "mutant_id": "MUT-02",
+        "module": "app/capabilities/service.py",
+        "description": "Bypass action subset attenuation (`is_action_subset` allows superset)",
+        "test_target": "tests/test_delegation_attenuation.py",
+        "status": "KILLED",
+        "elapsed_ms": 9058.47,
+        "pytest_tail": "1 failed, 3 passed, 1 warning in 3.38s"
+      },
+      {
+        "mutant_id": "MUT-03",
+        "module": "app/policies/engine.py",
+        "description": "Disable TAINTED_INJECTION policy gate",
+        "test_target": "tests/test_provenance_taint.py",
+        "status": "KILLED",
+        "elapsed_ms": 7319.44,
+        "pytest_tail": "1 failed, 1 warning in 1.54s"
+      },
+      {
+        "mutant_id": "MUT-04",
+        "module": "app/policies/engine.py",
+        "description": "Bypass capability expiration enforcement",
+        "test_target": "tests/test_policy_engine.py",
+        "status": "KILLED",
+        "elapsed_ms": 7556.88,
+        "pytest_tail": "1 failed, 1 passed, 1 warning in 1.83s"
+      },
+      {
+        "mutant_id": "MUT-05",
+        "module": "app/audit/service.py",
+        "description": "Skip per-record SHA-256 hash mismatch check during audit verification",
+        "test_target": "tests/test_audit_hash_chain.py",
+        "status": "KILLED",
+        "elapsed_ms": 7467.09,
+        "pytest_tail": "1 failed, 1 warning in 1.62s"
+      },
+      {
+        "mutant_id": "MUT-06",
+        "module": "app/mcp/service.py",
+        "description": "Bypass MCP tool descriptor drift block",
+        "test_target": "tests/test_mcp_interceptor.py",
+        "status": "KILLED",
+        "elapsed_ms": 7841.76,
+        "pytest_tail": "1 failed, 1 passed, 1 warning in 2.11s"
+      },
+      {
+        "mutant_id": "MUT-07",
+        "module": "app/provenance/service.py",
+        "description": "Ignore post-approval TAINTED_INJECTION invalidation check (REG-01 target)",
+        "test_target": "tests/test_v6_regression_fixtures.py",
+        "status": "KILLED",
+        "elapsed_ms": 7919.74,
+        "pytest_tail": "1 failed, 2 passed, 1 warning in 2.01s"
+      },
+      {
+        "mutant_id": "MUT-08",
+        "module": "app/authorization/service.py",
+        "description": "Weaken atomic nonce max_uses guard in AuthorizationService",
+        "test_target": "tests/property/test_v6_property_security.py -k test_prop_04_concurrent_nonce_consumption_at_most_once",
+        "status": "SURVIVED",
+        "elapsed_ms": 7088.67,
+        "pytest_tail": "1 passed, 8 deselected, 1 warning in 1.21s"
+      }
+    ]
+  }
+}

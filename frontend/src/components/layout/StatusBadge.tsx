@@ -41,6 +41,20 @@ const TONE_CLASSES: Record<string, string> = {
   NON_COMPLIANT: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   CRITICAL: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   TAMPERED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  PASS: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  PASSED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  VERIFIED_PASS: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  BOUNDED_MODELS_PASSED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  KILLED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  CONTAINED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  FAIL: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  FAILED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  SURVIVED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  REGRESSION_OR_DEFECT: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  STALE_INVALIDATED: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  INCONCLUSIVE: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  NOT_TESTED: "bg-slateElevated text-steelMuted border-borderSubtle",
+  NOT_APPLICABLE: "bg-slateElevated text-steelMuted border-borderSubtle",
 };
 
 export function StatusBadge({ label }: { label: string }) {

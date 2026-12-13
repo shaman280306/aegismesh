@@ -459,3 +459,134 @@ export interface AnalyticsReport {
     features: Record<string, number>;
   }>;
 }
+
+export interface AssuranceStatusResponse {
+  assurance_status: string;
+  is_stale: boolean;
+  invalidated_reasons: string[];
+  changed_security_files: string[];
+  live_git_commit: string;
+  live_git_dirty: boolean;
+  live_security_code_digest: string;
+  latest_manifest: {
+    manifest_version: string;
+    run_id: string;
+    project_version: string;
+    git_commit: string;
+    policy_version: string;
+    migration_revision: string;
+    test_suite_version: string;
+    formal_model_version: string;
+    conformance_mapping_version: string;
+    lockfile_hash: string;
+    security_code_digest: string;
+    tests_passed: boolean;
+    overall_status: string;
+    timestamp_utc: string;
+    evidence_artifact_hashes: Record<string, string>;
+    test_results: Record<string, unknown>;
+    environment: Record<string, string>;
+  } | null;
+  latest_report_summary: {
+    run_id: string | null;
+    conformance_summary: Record<string, number> | null;
+    adversarial_summary: Record<string, unknown> | null;
+    mutation_summary: Record<string, unknown> | null;
+  } | null;
+  recent_history_count: number;
+}
+
+export interface FormalModelsResponse {
+  total_models: number;
+  models: Array<{
+    model_id: string;
+    title: string;
+    tla_spec_path: string;
+    cfg_path: string;
+    state_variables: string[];
+    invariants: string[];
+    bounds: string;
+    spec_exists: boolean;
+    spec_preview: string;
+  }>;
+}
+
+export interface FormalResultsResponse {
+  formal_model_version: string;
+  checker_engine: string;
+  generated_at_utc: string;
+  overall_status: string;
+  total_models: number;
+  passed_models: number;
+  total_distinct_states: number;
+  total_transitions_explored: number;
+  models: Array<{
+    model_id: string;
+    tla_spec_path: string;
+    status: string;
+    distinct_states: number;
+    transitions_explored: number;
+    max_depth: number;
+    max_states_bound: number;
+    elapsed_ms: number;
+    peak_memory_kb: number;
+    invariants_checked: string[];
+    violated_invariant: string | null;
+    counterexample_trace: string[];
+    fault_injection_counterexample: {
+      status: string;
+      violated_invariant: string | null;
+      counterexample_trace: string[];
+      states_to_counterexample: number;
+    } | null;
+  }>;
+}
+
+export interface ConformanceControlsResponse {
+  mapping_version: string;
+  standard: string;
+  standard_version: string;
+  generated_at_utc: string;
+  disclaimer: string;
+  target_name: string;
+  target_version: string;
+  is_self_assessment: boolean;
+  official_certification: boolean;
+  summary_counts: Record<string, number>;
+  controls: Array<{
+    control_id: string;
+    standard: string;
+    standard_version: string;
+    title: string;
+    requirement_description: string;
+    applicable_subsystem: string;
+    verification_method: string;
+    test_identifier: string;
+    required_evidence: string[];
+    observed_evidence_refs: string[];
+    verification_result: "PASS" | "FAIL" | "NOT_TESTED" | "NOT_APPLICABLE" | "INCONCLUSIVE";
+    limitations: string;
+    last_verified_commit: string;
+  }>;
+}
+
+export interface RegressionHistoryResponse {
+  is_stale: boolean;
+  assurance_status: string;
+  changed_security_files: string[];
+  total_runs: number;
+  history: Array<{
+    run_id: string;
+    timestamp_utc: string;
+    git_commit: string;
+    overall_status: string;
+    formal_states: number;
+    conformance_summary: Record<string, number>;
+    adversarial_containment_rate: number;
+    mutation_score: number | null;
+    failed_controls: string[];
+    defect_scenarios: string[];
+    newly_introduced_failures: string[];
+    previously_fixed_regressions: string[];
+  }>;
+}

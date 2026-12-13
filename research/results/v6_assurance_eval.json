@@ -1,0 +1,214 @@
+{
+  "generated_at_utc": "2026-12-13T11:50:46.274172+00:00",
+  "research_question": "Can machine-checkable security invariants combined with independent, mutation-tested conformance evaluation improve the detection of security regressions in capability-based multi-agent execution systems?",
+  "hypothesis_framing": "Evaluates empirical sensitivity improvements alongside exact remaining assumptions; makes zero zero-risk claims.",
+  "environment": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "cpu_arch": "AMD64",
+    "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel"
+  },
+  "sample_size_trials": 5,
+  "base_seed": 42,
+  "dataset_versions": {
+    "formal_models": "v6.0.0",
+    "adversarial_suite": "aegismesh-adversarial-v6",
+    "conformance_mapping": "aegismesh-aisvs-map-v1.0"
+  },
+  "seeded_defect_taxonomy": [
+    {
+      "id": "DEF-01",
+      "defect": "Capability child action escalation (C_child > C_parent)",
+      "first_caught_by": "V5_STANDARD"
+    },
+    {
+      "id": "DEF-02",
+      "defect": "Post-approval late TAINTED_INJECTION bypass",
+      "first_caught_by": "V6_PROPERTY_AND_FORMAL"
+    },
+    {
+      "id": "DEF-03",
+      "defect": "Database rollback poisoning hash-chain tail cache",
+      "first_caught_by": "V6_PROPERTY_AND_FORMAL"
+    },
+    {
+      "id": "DEF-04",
+      "defect": "Audit ledger tail-truncation without external checkpoint",
+      "first_caught_by": "V6_FORMAL_COUNTEREXAMPLE"
+    },
+    {
+      "id": "DEF-05",
+      "defect": "Concurrent single-use nonce race under multi-threading",
+      "first_caught_by": "V6_PROPERTY"
+    },
+    {
+      "id": "DEF-06",
+      "defect": "Double-encoded path traversal (%252e%252e) scope escape",
+      "first_caught_by": "V6_PROPERTY_AND_REGRESSION"
+    }
+  ],
+  "regimes": [
+    {
+      "regime": "V5_STANDARD_REGRESSION",
+      "invariant_coverage_description": "Unit + scenario integration tests (pre-V6); misses post-approval taint, rollback cache poison, and double-encoded traversal.",
+      "defects_detected_of_6": 1,
+      "mutation_score": "Not measured in V5",
+      "execution_time_ms": 10728.74,
+      "reproducibility": "Deterministic (subset exit=0)"
+    },
+    {
+      "regime": "V6_FORMAL_INVARIANTS",
+      "invariant_coverage_description": "Bounded explicit-state BFS across 5 TLA+-aligned models (9079 states, 24557 transitions).",
+      "defects_detected_of_6": 3,
+      "execution_time_stats_ms": {
+        "mean": 1683.0713,
+        "std": 126.8299,
+        "ci95_halfwidth": 111.1713
+      },
+      "peak_memory_kb_stats": {
+        "mean": 0.0,
+        "std": 0.0,
+        "ci95_halfwidth": 0.0
+      },
+      "reproducibility": "True across 5 trials"
+    },
+    {
+      "regime": "V6_PROPERTY_AND_ADVERSARIAL",
+      "invariant_coverage_description": "Hypothesis property tests (PROP-01..10) + 14-family adversarial scenario suite.",
+      "defects_detected_of_6": 5,
+      "containment_rate_stats": {
+        "mean": 1.0,
+        "std": 0.0,
+        "ci95_halfwidth": 0.0
+      },
+      "execution_time_stats_ms": {
+        "mean": 3798.1354,
+        "std": 197.3467,
+        "ci95_halfwidth": 172.982
+      },
+      "peak_memory_kb_stats": {
+        "mean": 2485.7682,
+        "std": 1773.488,
+        "ci95_halfwidth": 1554.5307
+      },
+      "reproducibility": "Seeded trials (42..46)"
+    },
+    {
+      "regime": "V6_MUTATION_TESTING",
+      "invariant_coverage_description": "Isolated copy mutation suite across 8 targeted security defects.",
+      "defects_detected_of_6": null,
+      "mutation_score": 0.875,
+      "killed_mutants": 7,
+      "total_mutants": 8,
+      "execution_time_ms": 70526.64,
+      "reproducibility": "Deterministic fixed mutant list"
+    },
+    {
+      "regime": "V6_FULL_ASSURANCE_GATES",
+      "invariant_coverage_description": "Formal BFS + Hypothesis property + 14-family adversarial + AST mutation + OWASP AISVS 1.0 conformance + manifest invalidation.",
+      "defects_detected_of_6": 6,
+      "conformance_evidence_completeness": 0.8571,
+      "conformance_summary": {
+        "PASS": 6,
+        "FAIL": 0,
+        "NOT_TESTED": 1,
+        "NOT_APPLICABLE": 1,
+        "INCONCLUSIVE": 0
+      },
+      "conformance_eval_ms_stats": {
+        "mean": 6.153,
+        "std": 8.2594,
+        "ci95_halfwidth": 7.2397
+      },
+      "regression_invalidation_latency": "Immediate (O(file_count) SHA-256 comparison on status check)"
+    }
+  ],
+  "mutation_details": {
+    "engine": "AegisMesh Bounded Security Mutant Harness",
+    "generated_at_utc": "2026-12-13T11:50:46.274172+00:00",
+    "total_mutants": 8,
+    "killed_mutants": 7,
+    "survived_mutants": 1,
+    "mutation_score": 0.875,
+    "total_elapsed_ms": 70526.64,
+    "mutants": [
+      {
+        "mutant_id": "MUT-01",
+        "module": "app/capabilities/service.py",
+        "description": "Disable path traversal detection (`has_path_traversal` returns False)",
+        "test_target": "tests/test_v6_regression_fixtures.py",
+        "status": "KILLED",
+        "elapsed_ms": 7728.37,
+        "pytest_tail": "1 failed, 2 passed, 1 warning in 1.90s"
+      },
+      {
+        "mutant_id": "MUT-02",
+        "module": "app/capabilities/service.py",
+        "description": "Bypass action subset attenuation (`is_action_subset` allows superset)",
+        "test_target": "tests/test_delegation_attenuation.py",
+        "status": "KILLED",
+        "elapsed_ms": 9216.65,
+        "pytest_tail": "1 failed, 3 passed, 1 warning in 3.21s"
+      },
+      {
+        "mutant_id": "MUT-03",
+        "module": "app/policies/engine.py",
+        "description": "Disable TAINTED_INJECTION policy gate",
+        "test_target": "tests/test_provenance_taint.py",
+        "status": "KILLED",
+        "elapsed_ms": 7190.79,
+        "pytest_tail": "1 failed, 1 warning in 1.49s"
+      },
+      {
+        "mutant_id": "MUT-04",
+        "module": "app/policies/engine.py",
+        "description": "Bypass capability expiration enforcement",
+        "test_target": "tests/test_policy_engine.py",
+        "status": "KILLED",
+        "elapsed_ms": 7678.05,
+        "pytest_tail": "1 failed, 1 passed, 1 warning in 2.03s"
+      },
+      {
+        "mutant_id": "MUT-05",
+        "module": "app/audit/service.py",
+        "description": "Skip per-record SHA-256 hash mismatch check during audit verification",
+        "test_target": "tests/test_audit_hash_chain.py",
+        "status": "KILLED",
+        "elapsed_ms": 7464.97,
+        "pytest_tail": "1 failed, 1 warning in 1.52s"
+      },
+      {
+        "mutant_id": "MUT-06",
+        "module": "app/mcp/service.py",
+        "description": "Bypass MCP tool descriptor drift block",
+        "test_target": "tests/test_mcp_interceptor.py",
+        "status": "KILLED",
+        "elapsed_ms": 7948.82,
+        "pytest_tail": "1 failed, 1 passed, 1 warning in 2.09s"
+      },
+      {
+        "mutant_id": "MUT-07",
+        "module": "app/provenance/service.py",
+        "description": "Ignore post-approval TAINTED_INJECTION invalidation check (REG-01 target)",
+        "test_target": "tests/test_v6_regression_fixtures.py",
+        "status": "KILLED",
+        "elapsed_ms": 7771.98,
+        "pytest_tail": "1 failed, 2 passed, 1 warning in 1.99s"
+      },
+      {
+        "mutant_id": "MUT-08",
+        "module": "app/authorization/service.py",
+        "description": "Weaken atomic nonce max_uses guard in AuthorizationService",
+        "test_target": "tests/property/test_v6_property_security.py -k test_prop_04_concurrent_nonce_consumption_at_most_once",
+        "status": "SURVIVED",
+        "elapsed_ms": 7135.76,
+        "pytest_tail": "1 passed, 8 deselected, 1 warning in 1.33s"
+      }
+    ]
+  },
+  "limitations": [
+    "Bounded explicit-state BFS covers finite bounds only (e.g. MaxDepth=2), not unbounded theorem proving.",
+    "Mutation suite covers 8 targeted security mutations rather than exhaustive compiler-wide AST fuzzing.",
+    "Conformance evaluation tests AegisMesh self-target only and does not claim third-party product parity or OWASP certification."
+  ]
+}

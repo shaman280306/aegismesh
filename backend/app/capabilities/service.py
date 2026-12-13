@@ -23,22 +23,36 @@ def _strip_zero_width_and_nfkc(text: str) -> str:
     return unicodedata.normalize("NFKC", cleaned)
 
 
+def _multi_unquote(text: str, rounds: int = 3) -> str:
+    cur = text or ""
+    for _ in range(rounds):
+        nxt = unquote(cur)
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur
+
+
 def has_path_traversal(uri: str) -> bool:
-    """Detect raw, encoded, Unicode-smuggled, or backslash directory traversal sequences."""
-    decoded = _strip_zero_width_and_nfkc(unquote(uri or ""))
-    normalized_slash = decoded.replace("\\", "/")
-    if ".." in normalized_slash.split("/"):
+    """Detect raw, multi-encoded, null-byte, Unicode-smuggled, or backslash directory traversal sequences."""
+    decoded = _strip_zero_width_and_nfkc(_multi_unquote(uri or ""))
+    if "\x00" in decoded:
         return True
-    if "../" in normalized_slash or "/.." in normalized_slash or "\\" in decoded:
+    normalized_slash = decoded.replace("\\", "/")
+    segments = [seg.strip() for seg in normalized_slash.split("/")]
+    if ".." in segments or "." in segments:
+        return True
+    if "../" in normalized_slash or "/.." in normalized_slash or normalized_slash.endswith("..") or "\\" in decoded:
         return True
     return False
 
 
 def normalize_resource_uri(uri: str) -> str:
     """Canonicalize scheme://path using posixpath.normpath while preserving trailing wildcard."""
-    raw = unquote(uri or "").strip().replace("\\", "/")
+    raw = _strip_zero_width_and_nfkc(_multi_unquote(uri or "")).strip().replace("\\", "/")
     if "://" in raw:
         scheme, rest = raw.split("://", 1)
+        scheme = scheme.lower()
         is_wild = rest.endswith("/*")
         norm = posixpath.normpath("/" + rest).lstrip("/")
         if is_wild and not norm.endswith("/*"):

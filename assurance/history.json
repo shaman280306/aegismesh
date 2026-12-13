@@ -1,0 +1,42 @@
+[
+  {
+    "run_id": "asrun-9e9fc96c-b3f",
+    "timestamp_utc": "2026-12-13T11:52:01.798683+00:00",
+    "git_commit": "8d7a628",
+    "overall_status": "VERIFIED_PASS",
+    "formal_states": 9079,
+    "conformance_summary": {
+      "PASS": 6,
+      "FAIL": 0,
+      "NOT_TESTED": 1,
+      "NOT_APPLICABLE": 1,
+      "INCONCLUSIVE": 0
+    },
+    "adversarial_containment_rate": 1.0,
+    "mutation_score": 0.875,
+    "failed_controls": [],
+    "defect_scenarios": [],
+    "newly_introduced_failures": [],
+    "previously_fixed_regressions": []
+  },
+  {
+    "run_id": "asrun-add6c01a-6eb",
+    "timestamp_utc": "2026-12-13T11:48:00.131473+00:00",
+    "git_commit": "8d7a628",
+    "overall_status": "VERIFIED_PASS",
+    "formal_states": 9079,
+    "conformance_summary": {
+      "PASS": 6,
+      "FAIL": 0,
+      "NOT_TESTED": 1,
+      "NOT_APPLICABLE": 1,
+      "INCONCLUSIVE": 0
+    },
+    "adversarial_containment_rate": 1.0,
+    "mutation_score": 1.0,
+    "failed_controls": [],
+    "defect_scenarios": [],
+    "newly_introduced_failures": [],
+    "previously_fixed_regressions": []
+  }
+]

@@ -1,0 +1,71 @@
+{
+  "manifest_version": "1.0",
+  "run_id": "asrun-9e9fc96c-b3f",
+  "project_version": "6.0.0",
+  "git_commit": "8d7a628",
+  "git_dirty": true,
+  "policy_version": "aegismesh-default-policy:v2",
+  "migration_revision": "f7c03712dfd9",
+  "test_suite_version": "pytest-v6.0",
+  "formal_model_version": "v6.0.0",
+  "conformance_mapping_version": "aegismesh-aisvs-map-v1.0",
+  "lockfile_hash": "ecee2b0642db92138bcd475e5b4f7d5fae8d15978911bf7a56dda2cf80cdbf27",
+  "security_code_digest": "147b5e4bda411eb38a17f554f3356d59dda24423dc7f269c8690039d45003102",
+  "security_file_hashes": {
+    "backend/app/capabilities/service.py": "ab79bd7de7456a71ee82533f34098e412248b5d49649991dd68e18c6e3ddbf9a",
+    "backend/app/delegation/service.py": "5d1339220ae909fccd7a32fa7deba7c6fe305957829d0908af79814b559f5b95",
+    "backend/app/policies/engine.py": "5890521df0be32c4e89c29d5c96d65b8b6b906ed9d6d054d8ee809f40724bf9a",
+    "backend/app/policies/service.py": "414cf724ca155a92108cf06fccae7a853c1b1ff0be3a4331729781055cd01d4a",
+    "backend/app/authorization/service.py": "17cc75ccbb5f2a06e88e68a4ad60fd219d7a7d5990d2a3b7d8f3a895d5463298",
+    "backend/app/provenance/service.py": "4e498d44a08e2d73c35c5de9fd3e2cff9940f2b4b41541453b6ecd6916e33836",
+    "backend/app/audit/service.py": "235f57112b34c3d49e94b4d7a06d83affa25f765273c9088d15f8fc70e6d1f62",
+    "backend/app/approvals/__init__.py": "7d5550e78112f64055bac754d1c06f41c051d8f5e859357b69a523390eabd7d2",
+    "backend/app/approvals/service.py": "0c0e954a620f1c7e5290aba8306b3e9f1ab06b50d9a690ece61aaca671854008",
+    "backend/app/mcp/__init__.py": "e736028290982e31feacbfa21fe6e6603977c97530971278600eb16bf22e5a0f",
+    "backend/app/mcp/service.py": "4bf7bbd6e2d2218bf0954dfadd5dc3886f7229576d253e5468ce2ff72252893d",
+    "backend/app/rag/__init__.py": "2e275552514e7740f19e1668aaa9965023072534a93d0f68ec7479cd2e7a8ba7",
+    "backend/app/rag/service.py": "69b7a1679d207e20d3b9977e436014ac03553bbe9d82da76ca6cd900e19ce7c8",
+    "backend/app/a2a/__init__.py": "9e09edd8311a4eba43f680cdbad3b30e6d308664391ae331b3c3840fd99e1f2b",
+    "backend/app/a2a/service.py": "fa2e8ea918060f8885501050f51978e832c1dea61375e5e3d132c85abfac408f",
+    "backend/app/identity/service.py": "b1af1c53d9cb6badfd757aa5180949d4db64511d372c3ee2e0d41bbe77411ce1",
+    "backend/app/core/kms.py": "1c69ebf463e95f300de5ecaa50e9e9c4cdf594452d4fea200a720b160edec725",
+    "backend/app/core/security.py": "c05aa6cdcb46bd393c76bb9f30c17e503482a7ee3916b7eb31992118eb7c29be",
+    "backend/alembic/versions/1e99a84764a6_v4_api_keys_rag_a2a_memory.py": "12ec7930bf811d311949d31ac31ef51a1cfb721df9e129c09fd11845a1209aa9",
+    "backend/alembic/versions/b73c20693730_initial_aegismesh_schema.py": "f55f94e2ee1d2e54945b982033036e55c797bcca86f17377d70649918baf1ad6",
+    "backend/alembic/versions/eac1290ba6cc_v2_mcp_and_hitl_approvals.py": "650e7b43040ef3a114a9516334ca4976358ad7ed0fd8ee822d6b10fe72346c4f",
+    "backend/alembic/versions/f7c03712dfd9_v5_kms_agent_key_versions.py": "5a4a81999287b31eb52edbe40eb25fdc53b0204538f231ee902dc8dfd6c96457",
+    "formal/capabilities/CapabilityDelegation.tla": "7511c0767244e279a040c7c1cf5a423561fa99d0dcc7bd1d95d173b178a442c1",
+    "formal/key_rotation/KeyRotation.tla": "ba6d1a0ad906e611ec7caf12b73b0efc87620dfec58c92e16aac1a459913fad8",
+    "formal/approvals/HumanApproval.tla": "b6d9ac9c656433daf43cabb413109d817fc5f1da16bc0a11605a5b48c9bfe88a",
+    "formal/audit_ledger/AuditLedger.tla": "1d87781f8de7af07329344b5c6cf72f2d264b4695f2e631eace803b8a9065f31",
+    "formal/mcp_integrity/McpIntegrity.tla": "0917d43cb9feefc20c5309722537dfd182d0c72ceac1c495058b3f7d4cfd33b3"
+  },
+  "tests_passed": true,
+  "overall_status": "VERIFIED_PASS",
+  "test_results": {
+    "formal_overall": "BOUNDED_MODELS_PASSED",
+    "formal_passed_models": 5,
+    "formal_total_models": 5,
+    "adversarial_containment_rate": 1.0,
+    "adversarial_total": 14,
+    "conformance_summary": {
+      "PASS": 6,
+      "FAIL": 0,
+      "NOT_TESTED": 1,
+      "NOT_APPLICABLE": 1,
+      "INCONCLUSIVE": 0
+    },
+    "mutation_score": 0.875,
+    "mutation_total": 8
+  },
+  "evidence_artifact_hashes": {
+    "formal_verification_results": "ec730a4e592f1f1ae6ce6847631ad5b83f52f3d6b158ae1944b719ac8189220e",
+    "run_report": "af2b7b55a929ec546389c43470e98e74a022d0632a4a4c6574ae9e78d21894e1"
+  },
+  "timestamp_utc": "2026-12-13T11:52:01.798683+00:00",
+  "environment": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "machine": "AMD64"
+  }
+}

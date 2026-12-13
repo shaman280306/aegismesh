@@ -58,24 +58,48 @@ def generate_compliance_evidence_pack(
 
     frameworks = {
         "OWASP_AGENTIC_TOP_10_2026": [
-            {"control": "ASI01 Goal Hijacking", "status": "ATTESTED", "evidence": f"{denied_cnt} policy blocks enforced via DEAG provenance taint gates"},
-            {"control": "ASI02 Tool Misuse", "status": "ATTESTED", "evidence": f"{decisions_cnt} fail-closed capability evaluations; {approvals_cnt} HITL approval holds"},
-            {"control": "ASI03 Identity & Privilege Abuse", "status": "ATTESTED", "evidence": f"{agents_cnt} Ed25519 agents; {kms_keys_cnt} KMS-wrapped key versions; {api_keys_cnt} scoped API keys"},
-            {"control": "ASI04 Supply-Chain / MCP Poisoning", "status": "ATTESTED", "evidence": f"{mcp_cnt} SHA-256 pinned MCP tool manifests"},
-            {"control": "ASI05 Memory & RAG Poisoning", "status": "ATTESTED", "evidence": f"{rag_cnt} provenance-tagged RAG docs; {mem_blocked_cnt} tainted memory writes blocked"},
-            {"control": "ASI06 Inter-Agent Communication", "status": "ATTESTED", "evidence": f"{a2a_cnt} Ed25519 signed A2A envelopes with monotonic sequence protection"},
+            {
+                "control": "ASI01 Goal Hijacking",
+                "status": "ATTESTED" if denied_cnt > 0 else "NOT_TESTED",
+                "evidence": f"{denied_cnt} policy blocks enforced via DEAG provenance taint gates",
+            },
+            {
+                "control": "ASI02 Tool Misuse",
+                "status": "ATTESTED" if decisions_cnt > 0 else "NOT_TESTED",
+                "evidence": f"{decisions_cnt} fail-closed capability evaluations; {approvals_cnt} HITL approval holds",
+            },
+            {
+                "control": "ASI03 Identity & Privilege Abuse",
+                "status": "ATTESTED" if (agents_cnt > 0 and kms_keys_cnt > 0) else "NOT_TESTED",
+                "evidence": f"{agents_cnt} Ed25519 agents; {kms_keys_cnt} KMS-wrapped key versions; {api_keys_cnt} scoped API keys",
+            },
+            {
+                "control": "ASI04 Supply-Chain / MCP Poisoning",
+                "status": "ATTESTED" if mcp_cnt > 0 else "NOT_TESTED",
+                "evidence": f"{mcp_cnt} SHA-256 pinned MCP tool manifests",
+            },
+            {
+                "control": "ASI05 Memory & RAG Poisoning",
+                "status": "ATTESTED" if (rag_cnt > 0 or mem_blocked_cnt > 0) else "NOT_TESTED",
+                "evidence": f"{rag_cnt} provenance-tagged RAG docs; {mem_blocked_cnt} tainted memory writes blocked",
+            },
+            {
+                "control": "ASI06 Inter-Agent Communication",
+                "status": "ATTESTED" if a2a_cnt > 0 else "NOT_TESTED",
+                "evidence": f"{a2a_cnt} Ed25519 signed A2A envelopes with monotonic sequence protection",
+            },
         ],
         "NIST_AI_RMF_1_0": [
-            {"function": "GOVERN", "status": "ATTESTED", "evidence": f"{policies_cnt} versioned deterministic policies + RBAC enforcement"},
-            {"function": "MAP", "status": "ATTESTED", "evidence": "DEAG graph tracks full Principal -> Task -> Delegation -> Resource lineage"},
-            {"function": "MEASURE", "status": "ATTESTED", "evidence": f"{effects_cnt} SHA-256 before/after resource state effect proofs"},
-            {"function": "MANAGE", "status": "ATTESTED", "evidence": f"{alerts_cnt} security alerts + one-click quarantine/key rotation"},
+            {"function": "GOVERN", "status": "ATTESTED" if policies_cnt > 0 else "NOT_TESTED", "evidence": f"{policies_cnt} versioned deterministic policies + RBAC enforcement"},
+            {"function": "MAP", "status": "ATTESTED" if decisions_cnt > 0 else "NOT_TESTED", "evidence": "DEAG graph tracks full Principal -> Task -> Delegation -> Resource lineage"},
+            {"function": "MEASURE", "status": "ATTESTED" if effects_cnt > 0 else "NOT_TESTED", "evidence": f"{effects_cnt} SHA-256 before/after resource state effect proofs"},
+            {"function": "MANAGE", "status": "ATTESTED" if (alerts_cnt > 0 or kms_keys_cnt > 0) else "NOT_TESTED", "evidence": f"{alerts_cnt} security alerts + one-click quarantine/key rotation"},
         ],
         "SOC_2_TYPE_II": [
-            {"trust_criterion": "CC6.1 Logical Access Controls", "status": "ATTESTED", "evidence": "JWT RBAC + scoped SHA-256 API keys + Ed25519 agent KMS"},
-            {"trust_criterion": "CC6.3 Least Privilege & Attenuation", "status": "ATTESTED", "evidence": "Strict 5-invariant capability subset narrowing (C_child <= C_parent)"},
-            {"trust_criterion": "CC7.2 Security Anomaly Monitoring", "status": "ATTESTED", "evidence": "Real-time SSE telemetry + Isolation Forest advisory anomaly scoring"},
-            {"trust_criterion": "CC8.1 Audit Integrity Verification", "status": "ATTESTED" if integrity["valid"] else "NON_COMPLIANT", "evidence": f"SHA-256 hash chain valid={integrity['valid']} across {integrity['total_records']} append-only records"},
+            {"trust_criterion": "CC6.1 Logical Access Controls", "status": "ATTESTED" if (agents_cnt > 0 and kms_keys_cnt > 0) else "NOT_TESTED", "evidence": "JWT RBAC + scoped SHA-256 API keys + Ed25519 agent KMS"},
+            {"trust_criterion": "CC6.3 Least Privilege & Attenuation", "status": "ATTESTED" if decisions_cnt > 0 else "NOT_TESTED", "evidence": "Strict 5-invariant capability subset narrowing (C_child <= C_parent)"},
+            {"trust_criterion": "CC7.2 Security Anomaly Monitoring", "status": "ATTESTED" if decisions_cnt > 0 else "NOT_TESTED", "evidence": "Real-time SSE telemetry + Isolation Forest advisory anomaly scoring"},
+            {"trust_criterion": "CC8.1 Audit Integrity Verification", "status": ("ATTESTED" if integrity["total_records"] > 0 else "NOT_TESTED") if integrity["valid"] else "NON_COMPLIANT", "evidence": f"SHA-256 hash chain valid={integrity['valid']} across {integrity['total_records']} append-only records"},
         ],
     }
 

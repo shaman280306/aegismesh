@@ -1,0 +1,154 @@
+{
+  "formal_model_version": "v6.0.0",
+  "checker_engine": "Python Bounded Explicit-State BFS Invariant Verifier (mirrored to TLA+ specs; local JVM/TLC absent)",
+  "generated_at_utc": "2026-12-13T11:50:48.242482+00:00",
+  "overall_status": "BOUNDED_MODELS_PASSED",
+  "total_models": 5,
+  "passed_models": 5,
+  "total_distinct_states": 9079,
+  "total_transitions_explored": 24557,
+  "models": [
+    {
+      "model_id": "capability_delegation",
+      "tla_spec_path": "formal/capabilities/CapabilityDelegation.tla",
+      "status": "PASSED",
+      "distinct_states": 6760,
+      "transitions_explored": 16838,
+      "max_depth": 11,
+      "max_states_bound": 8000,
+      "elapsed_ms": 1593.276,
+      "peak_memory_kb": 2376.87,
+      "invariants_checked": [
+        "Inv1_ChildNeverExceedsParent",
+        "Inv2_RevokedCannotAuthorize",
+        "Inv3_TaskBindingPreserved",
+        "Inv4_SingleUseNonceUnique",
+        "Inv5_NormalizationNonExpansion"
+      ],
+      "violated_invariant": null,
+      "counterexample_trace": [],
+      "fault_injection_counterexample": {
+        "status": "COUNTEREXAMPLE_FOUND",
+        "violated_invariant": "Inv1_ChildNeverExceedsParent",
+        "counterexample_trace": [
+          "INIT",
+          "Delegate(p=1->c=2:exe,['delete', 'read'])"
+        ],
+        "states_to_counterexample": 35
+      }
+    },
+    {
+      "model_id": "key_rotation",
+      "tla_spec_path": "formal/key_rotation/KeyRotation.tla",
+      "status": "PASSED",
+      "distinct_states": 1826,
+      "transitions_explored": 5544,
+      "max_depth": 9,
+      "max_states_bound": 8000,
+      "elapsed_ms": 162.457,
+      "peak_memory_kb": 401.65,
+      "invariants_checked": [
+        "Inv_SingleActiveKey",
+        "Inv_RevokedNeverVerifies",
+        "Inv_GraceBounded",
+        "Inv_LookupConsistent"
+      ],
+      "violated_invariant": null,
+      "counterexample_trace": [],
+      "fault_injection_counterexample": {
+        "status": "COUNTEREXAMPLE_FOUND",
+        "violated_invariant": "Inv_SingleActiveKey",
+        "counterexample_trace": [
+          "INIT",
+          "RotateKey(v1->v2,rev=False)"
+        ],
+        "states_to_counterexample": 5
+      }
+    },
+    {
+      "model_id": "human_approval",
+      "tla_spec_path": "formal/approvals/HumanApproval.tla",
+      "status": "PASSED",
+      "distinct_states": 40,
+      "transitions_explored": 72,
+      "max_depth": 6,
+      "max_states_bound": 5000,
+      "elapsed_ms": 1.175,
+      "peak_memory_kb": 9.02,
+      "invariants_checked": [
+        "Inv_OnlyApprovedMutates",
+        "Inv_TupleBound",
+        "Inv_NoUnauthorizedStateMutation",
+        "Inv_NoExecutionAfterPostApprovalTaint"
+      ],
+      "violated_invariant": null,
+      "counterexample_trace": [],
+      "fault_injection_counterexample": {
+        "status": "COUNTEREXAMPLE_FOUND",
+        "violated_invariant": "Inv_NoExecutionAfterPostApprovalTaint",
+        "counterexample_trace": [
+          "INIT",
+          "Approve",
+          "InjectPostApprovalTaint",
+          "ExecuteApproved(T1_A1_write_r1)"
+        ],
+        "states_to_counterexample": 31
+      }
+    },
+    {
+      "model_id": "audit_ledger",
+      "tla_spec_path": "formal/audit_ledger/AuditLedger.tla",
+      "status": "PASSED",
+      "distinct_states": 357,
+      "transitions_explored": 1719,
+      "max_depth": 8,
+      "max_states_bound": 5000,
+      "elapsed_ms": 22.719,
+      "peak_memory_kb": 57.39,
+      "invariants_checked": [
+        "Inv_CleanLedgerValid",
+        "Inv_TamperNeverPassesVerification"
+      ],
+      "violated_invariant": null,
+      "counterexample_trace": [],
+      "fault_injection_counterexample": {
+        "status": "COUNTEREXAMPLE_FOUND",
+        "violated_invariant": "Inv_TamperNeverPassesVerification",
+        "counterexample_trace": [
+          "INIT",
+          "Append(p1)",
+          "TamperModify(idx=0,p2)"
+        ],
+        "states_to_counterexample": 21
+      }
+    },
+    {
+      "model_id": "mcp_integrity",
+      "tla_spec_path": "formal/mcp_integrity/McpIntegrity.tla",
+      "status": "PASSED",
+      "distinct_states": 96,
+      "transitions_explored": 384,
+      "max_depth": 8,
+      "max_states_bound": 3000,
+      "elapsed_ms": 2.599,
+      "peak_memory_kb": 24.37,
+      "invariants_checked": [
+        "Inv_AllowImpliesPinnedAndMatch",
+        "Inv_DriftAlwaysBlocked",
+        "Inv_QuarantineFailClosed"
+      ],
+      "violated_invariant": null,
+      "counterexample_trace": [],
+      "fault_injection_counterexample": {
+        "status": "COUNTEREXAMPLE_FOUND",
+        "violated_invariant": "Inv_AllowImpliesPinnedAndMatch",
+        "counterexample_trace": [
+          "INIT",
+          "MutateLive(d_poisoned)",
+          "EvaluateToolCall(live=d_poisoned)"
+        ],
+        "states_to_counterexample": 13
+      }
+    }
+  ]
+}

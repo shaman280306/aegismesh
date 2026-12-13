@@ -1,0 +1,17 @@
+% Auto-generated strictly from measured AegisMesh V6 assurance evaluation runs
+\begin{table}[htbp]
+\centering
+\caption{Measured Comparison of Assurance Regimes Across Seeded Trials ($N=5$)}
+\label{tab:aegismesh_v6_assurance}
+\begin{tabular}{lccc}
+\toprule
+Assurance Regime & Mean Latency (ms) & Seeded Defects Caught (/6) & Key Measured Output \\
+\midrule
+V5 Standard Regression (Subset) & 10728.7 & 1/6 & Subset exit=0 \\
+V6 Formal Bounded BFS & 1683.1 $\pm$ 111.2 & 3/6 & 9079 states, 5/5 PASSED \\
+V6 Adversarial Suite (14 Families) & 3798.1 $\pm$ 173.0 & 5/6 & 100.0\% contained \\
+V6 Targeted Mutation Suite & 70526.6 & -- & 7/8 killed (87.5\%) \\
+V6 Conformance Self-Check & 6.2 $\pm$ 7.2 & 6/6 & Completeness=85.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -26,12 +26,12 @@ flowchart LR
   EFF -->|Counterfactual Replay| FOR["Time-Travel Forensic & What-If Engine"]
 ```
 
-### Enterprise Security Capabilities (V1–V5)
-1. **AES-256-GCM Envelope KMS & Automated Key Rotation (`backend/app/core/kms.py`):** Derives KEKs via HKDF-SHA256 from `AEGIS_SECRET_KEY`, wraps per-agent Ed25519 keys in `agent_key_versions`, and supports zero-downtime key rotation (`ROTATING_GRACE`) and instant version revocation.
-2. **Time-Travel Forensic Replay & Counterfactual What-If Simulator (`/forensics`):** Reconstructs step-by-step execution timelines and replays historical attack tasks against candidate policy rules (`PREVENTED_BY_WHAT_IF`) without mutating production audit records.
-3. **Adversarial Fuzzing & Path-Traversal Hardening (`/experiments`):** Deterministic 120-case security fuzzer across 6 evasion classes (Unicode zero-width smuggling, Base64/JSON encapsulation, `posixpath.normpath` `../` traversal, clock-skew expiry races, nonce replay collisions, and malformed MCP JSON-RPC), plus a 500-op sequential & burst load benchmark.
-4. **OpenTelemetry Spans, Prometheus `/metrics` & Signed Compliance Packs (`/compliance`):** Tracks per-stage latency (`identity_ms`, `delegation_ms`, `provenance_ms`, `policy_ms`, `effect_hash_ms`), exports Prometheus metrics, and generates HMAC-SHA256 attested **OWASP Agentic Top 10 (2026)**, **NIST AI RMF 1.0**, and **SOC 2 Type II** evidence packs.
-5. **Zero-Trust Gateways & Auth (`V1–V4`):** Enterprise `/login` + `am_live_` API Key Vault, Secure RAG Firewall (`/knowledge`), A2A Mutual-Auth & ASI05 Memory Guard (`/mesh`), MCP JSON-RPC 2.0 Proxy (`/mcp`), HITL Approvals (`/approvals`), Live SSE SOC (`/dashboard`), and Groq/OpenAI/Ollama Live LLM Mode (`/lab`).
+### Formal Assurance & Enterprise Capabilities (V1–V6)
+1. **Formal Security Specifications (`formal/`):** Five TLA+ state machines (`CapabilityDelegation`, `KeyRotation`, `HumanApproval`, `AuditLedger`, `McpIntegrity`) verified via bounded explicit-state BFS invariant checking (`9,079` states, `24,557` transitions) with explicit assumptions and fault counterexamples.
+2. **Executable Property-Based & Regression Verification (`backend/tests/property/`):** Hypothesis generators & stateful state machines (`PROP-01`..`PROP-10`) plus permanent regression fixtures (`REG-01`..`REG-03`).
+3. **Independent Conformance & Mutation Evaluation (`backend/app/assurance/`):** Pluggable `SecurityTargetAdapter` referencing curated OWASP AISVS 1.0 controls (`PASS`/`FAIL`/`NOT_TESTED`/`NOT_APPLICABLE`/`INCONCLUSIVE`), 14 adversarial scenario families (`ADV-01`..`ADV-14`), 8-mutant isolated source mutation suite (`7/8` = `87.5%` killed), and SHA-256 manifest staleness invalidation.
+4. **AES-256-GCM Envelope KMS, Forensics & Zero-Trust Gateways (`V1–V5`):** HKDF-SHA256 + AES-256-GCM multi-version key rotation, Time-Travel What-If Forensics (`/forensics`), 120-case Fuzzer, OTel/Prometheus `/metrics`, Compliance Packs (`/compliance`), Secure RAG (`/knowledge`), A2A Mesh (`/mesh`), MCP Proxy (`/mcp`), and HITL Approvals (`/approvals`).
+5. **V6 Assurance Workbench UI:** Dedicated Next.js views for `/assurance`, `/formal`, `/conformance`, `/regressions`, and `/research`.
 
 ---
 
@@ -51,8 +51,12 @@ npm run dev
 
 ## Verification & Reproducible Research
 ```powershell
-# Complete pytest suite (V1-V5)
+# Complete pytest suite (V1-V6, including Hypothesis property & regression tests)
 cd backend && .\.venv\Scripts\pytest.exe -v
+
+# Bounded formal model verification & V6 empirical mutation/research evaluation
+.\backend\.venv\Scripts\python.exe formal\model_checker.py
+.\backend\.venv\Scripts\python.exe research\v6_assurance_eval.py
 
 # Typecheck & build frontend
 cd frontend && npx tsc --noEmit && npm run build

@@ -27,6 +27,11 @@ const ROUTE_ITEMS = [
   { label: "Compliance & Attestation Pack", path: "/compliance", group: "Research", keywords: "owasp nist soc2 telemetry" },
   { label: "Tenant, API Keys & Integrity", path: "/settings", group: "Research", keywords: "org audit api key vault" },
   { label: "Enterprise Auth Portal", path: "/login", group: "Research", keywords: "login register jwt rbac" },
+  { label: "Assurance Overview & Manifest", path: "/assurance", group: "V6 Assurance Workbench", keywords: "manifest stale verification" },
+  { label: "Formal Models & TLA+ Results", path: "/formal", group: "V6 Assurance Workbench", keywords: "tla bfs invariants counterexample" },
+  { label: "OWASP AISVS 1.0 Conformance", path: "/conformance", group: "V6 Assurance Workbench", keywords: "aisvs controls evidence pass fail" },
+  { label: "Continuous Regression Gates", path: "/regressions", group: "V6 Assurance Workbench", keywords: "history commits delta ci" },
+  { label: "V6 Assurance Research Eval", path: "/research", group: "V6 Assurance Workbench", keywords: "mutation hypothesis ablation" },
 ];
 
 export function CommandPalette({

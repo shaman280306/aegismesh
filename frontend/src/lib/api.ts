@@ -4,21 +4,26 @@ import type {
   AgentItem,
   AnalyticsReport,
   ApprovalRequestItem,
+  AssuranceStatusResponse,
   AuditIntegrityReport,
   AuditLedger,
   ComplianceEvidencePack,
+  ConformanceControlsResponse,
   DeagGraphResponse,
   DecisionItem,
   DelegationPair,
   EffectItem,
   ExperimentItem,
   ForensicTimelineResponse,
+  FormalModelsResponse,
+  FormalResultsResponse,
   HealthStatus,
   KnowledgeDocumentItem,
   McpToolManifestItem,
   OwaspPostureItem,
   PolicyItem,
   RagQueryResult,
+  RegressionHistoryResponse,
   SecurityAlertItem,
   ServiceApiKeyItem,
   SharedMemoryItem,
@@ -349,4 +354,21 @@ export const api = {
   getComplianceEvidencePack: (orgId: string) =>
     apiFetch<ComplianceEvidencePack>(`/compliance/evidence-pack?organization_id=${encodeURIComponent(orgId)}`),
   getTelemetrySummary: () => apiFetch<TelemetrySummaryResponse>("/metrics/telemetry"),
+
+  // V6 Formal Assurance, Conformance, Regressions & Research
+  getAssuranceStatus: () => apiFetch<AssuranceStatusResponse>("/assurance/status"),
+  getAssuranceControls: () => apiFetch<ConformanceControlsResponse>("/assurance/controls"),
+  runAssurance: (includeMutation = false, seed = 42) =>
+    apiFetch<Record<string, unknown>>("/assurance/run", {
+      method: "POST",
+      body: JSON.stringify({ include_mutation: includeMutation, seed }),
+    }),
+  getAssuranceRun: (runId: string) => apiFetch<Record<string, unknown>>(`/assurance/runs/${runId}`),
+  getAssuranceRunEvidence: (runId: string) => apiFetch<Record<string, unknown>>(`/assurance/runs/${runId}/evidence`),
+  getFormalModels: () => apiFetch<FormalModelsResponse>("/formal/models"),
+  getFormalResults: (refresh = false) =>
+    apiFetch<FormalResultsResponse>(`/formal/results${refresh ? "?refresh=true" : ""}`),
+  getConformanceControls: () => apiFetch<ConformanceControlsResponse>("/conformance/controls"),
+  getRegressionsHistory: () => apiFetch<RegressionHistoryResponse>("/regressions/history"),
+  getV6ResearchExperiments: () => apiFetch<Record<string, unknown>>("/research/experiments"),
 };

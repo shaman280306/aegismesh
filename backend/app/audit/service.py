@@ -3,6 +3,7 @@
 import threading
 from typing import Any, TypeVar
 
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppendOnlyViolationError
@@ -27,6 +28,21 @@ def clear_chain_tail_cache() -> None:
     """Clear cached chain tails (called when database engine resets)."""
     with _CHAIN_LOCK:
         _CHAIN_TAIL_CACHE.clear()
+
+
+@event.listens_for(Session, "after_rollback")
+def _clear_uncommitted_chain_tails(session: Session) -> None:
+    """Evict uncommitted chain tails on transaction rollback so subsequent appends never link to rolled-back rows."""
+    touched = session.info.pop("_aegis_touched_chain_keys", None)
+    if touched:
+        with _CHAIN_LOCK:
+            for cache_key in touched:
+                _CHAIN_TAIL_CACHE.pop(cache_key, None)
+
+
+@event.listens_for(Session, "after_commit")
+def _clear_session_chain_tracking(session: Session) -> None:
+    session.info.pop("_aegis_touched_chain_keys", None)
 
 
 def _extract_canonical_fields(record: Any) -> dict[str, Any]:
@@ -136,9 +152,12 @@ class HashChainService:
             record = model_cls(**kwargs, prev_hash=prev_hash, record_hash="pending")
             record.record_hash = compute_record_hash(model_cls.__tablename__, prev_hash, record)
             _CHAIN_TAIL_CACHE[cache_key] = record.record_hash
-            db.add(record)
-            db.flush()
-            return record
+            db.info.setdefault("_aegis_touched_chain_keys", set()).add(cache_key)
+
+        # Flush outside _CHAIN_LOCK to prevent AB-BA lock inversion with SQLite write locks
+        db.add(record)
+        db.flush()
+        return record
 
     @staticmethod
     def block_mutation(action: str, model_cls: type[Any]) -> None:
@@ -153,7 +172,7 @@ class HashChainService:
         query = db.query(model_cls)
         if organization_id is not None:
             query = query.filter(model_cls.organization_id == organization_id)
-        rows = query.all()
+        rows = query.populate_existing().all()
 
         by_org: dict[str, list[T]] = {}
         for row in rows:

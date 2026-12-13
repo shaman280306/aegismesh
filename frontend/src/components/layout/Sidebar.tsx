@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Verified,
   Waypoints,
 } from "lucide-react";
 
@@ -68,6 +69,16 @@ const NAV_GROUPS = [
       { href: "/login", label: "Auth Portal", icon: Lock },
     ],
   },
+  {
+    title: "V6 Assurance Workbench",
+    items: [
+      { href: "/assurance", label: "Assurance Overview", icon: Verified },
+      { href: "/formal", label: "Formal Models (TLA+)", icon: FileBarChart },
+      { href: "/conformance", label: "AISVS Conformance", icon: ShieldCheck },
+      { href: "/regressions", label: "Regression Gates", icon: History },
+      { href: "/research", label: "Research Evaluation", icon: FlaskConical },
+    ],
+  },
 ];
 
 export function Sidebar() {
@@ -81,7 +92,7 @@ export function Sidebar() {
         </div>
         <div>
           <div className="text-sm font-semibold tracking-tight text-steelPlatinum">AegisMesh</div>
-          <div className="text-[11px] font-mono text-amberGold">V4 ZERO-TRUST MESH</div>
+          <div className="text-[11px] font-mono text-amberGold">V6 ASSURANCE MESH</div>
         </div>
       </div>
 

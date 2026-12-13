@@ -8,6 +8,7 @@ from app.api.v1 import (
     alerts,
     analytics,
     approvals,
+    assurance,
     audit,
     auth,
     authorize,
@@ -52,3 +53,4 @@ api_router.include_router(stream.router)
 api_router.include_router(lab.router)
 api_router.include_router(experiments.router)
 api_router.include_router(analytics.router)
+api_router.include_router(assurance.router)

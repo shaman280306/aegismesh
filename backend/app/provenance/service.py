@@ -77,17 +77,19 @@ class ProvenanceService:
 
         # Check explicit HUMAN_APPROVED override for this exact action+resource
         target_action_hash = sha256_hex({"action": action, "resource": resource})
-        human_approved = any(
-            ev.integrity_label == "HUMAN_APPROVED"
+        approval_events = [
+            ev
+            for ev in events
+            if ev.integrity_label == "HUMAN_APPROVED"
             and ev.destination_agent_id == agent_id
             and ev.payload_hash == target_action_hash
-            for ev in events
-        )
+        ]
 
         # Backwards BFS across data/recommendation/tool edges to find all ancestor labels
         visited_agents: set[str] = {agent_id}
         queue: deque[str] = deque([agent_id])
         observed_labels: list[str] = []
+        observed_events: list[ProvenanceEvent] = []
         direct_incoming = incoming_by_agent.get(agent_id, [])
 
         while queue:
@@ -95,11 +97,23 @@ class ProvenanceService:
             for ev in incoming_by_agent.get(curr, []):
                 if ev.edge_type in ("DATA_TRANSFER", "RECOMMENDATION", "TOOL_CALL"):
                     observed_labels.append(ev.integrity_label)
+                    observed_events.append(ev)
                     if ev.source_type == "AGENT" and ev.source_id not in visited_agents:
                         visited_agents.add(ev.source_id)
                         queue.append(ev.source_id)
 
         has_tainted_injection = "TAINTED_INJECTION" in observed_labels
+
+        # Formal HumanApproval invariant: post-approval taint invalidates prior human overrides
+        human_approved = False
+        if approval_events:
+            latest_approval = max(approval_events, key=lambda ev: (ev.created_at, ev.id))
+            taint_after_approval = any(
+                ev.integrity_label == "TAINTED_INJECTION"
+                and (ev.created_at, ev.id) > (latest_approval.created_at, latest_approval.id)
+                for ev in observed_events
+            )
+            human_approved = not taint_after_approval
 
         # Direct UNTRUSTED_EXTERNAL without a VERIFIED_INTERNAL sanitization edge
         direct_data_labels = [

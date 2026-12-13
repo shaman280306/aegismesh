@@ -15,5 +15,12 @@ The core formal artifact is a directed graph $G = (V, E)$:
 - **OpenTelemetry & Prometheus Telemetry (`backend/app/core/telemetry.py`, `backend/app/api/v1/metrics.py`):** Records bounded in-process trace spans with stage latency breakdown and renders Prometheus text exposition format at `GET /api/v1/metrics`.
 - **Compliance Evidence Pack (`backend/app/api/v1/compliance.py`):** Generates SHA-256 hashed, HMAC-SHA256 attested bundles mapped to OWASP Agentic Top 10 (2026), NIST AI RMF 1.0, and SOC 2 Type II.
 
+## V6 Formal Assurance & Independent Conformance Layer
+- **Formal Specifications (`formal/`):** Five TLA+ protocol specifications (`CapabilityDelegation`, `KeyRotation`, `HumanApproval`, `AuditLedger`, `McpIntegrity`) paired with a bounded explicit-state BFS invariant verifier (`formal/model_checker.py`).
+- **Assurance Engine (`backend/app/assurance/`):**
+  - Target-agnostic `SecurityTargetAdapter` & `AegisMeshSelfTargetAdapter` evaluating curated OWASP AISVS 1.0 controls without promoting missing evidence to `PASS`.
+  - 14-family adversarial scenario suite (`ADV-01`..`ADV-14`) & isolated temp-copy AST/source mutation engine (`MUT-01`..`MUT-08`).
+  - Commit-linked signed manifests (`assurance/latest_manifest.json`) with SHA-256 code-change invalidation (`STALE_INVALIDATED`).
+
 ## Append-Only Audit & Effect Ledger
-Four tables (`policy_decisions`, `provenance_events`, `execution_events`, `effect_records`) enforce ORM-level `before_flush` immutability (`AppendOnlyViolationError`) and thread-safe serialized SHA-256 hash chaining (`HashChainService`) verified on demand via `GET /api/v1/audit/verify-integrity`.
+Four tables (`policy_decisions`, `provenance_events`, `execution_events`, `effect_records`) enforce ORM-level `before_flush` immutability (`AppendOnlyViolationError`) and thread-safe serialized SHA-256 hash chaining (`HashChainService`) with SQLAlchemy `after_rollback` cache eviction and `populate_existing()` verification via `GET /api/v1/audit/verify-integrity`.

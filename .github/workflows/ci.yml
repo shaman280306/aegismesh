@@ -1,13 +1,13 @@
-name: AegisMesh CI
+name: AegisMesh Continuous Assurance CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/v6-formal-assurance]
   pull_request:
     branches: [main]
 
 jobs:
-  backend-tests:
+  backend-and-assurance:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,11 +18,31 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
-      - name: Run Alembic migrations & pytest suite
+      - name: Security hygiene and untracked secrets check
+        run: |
+          test -z "$(git ls-files .env '*.db*' '*runtime_keys*')"
+      - name: Validate Alembic migration and OpenAPI schema
         working-directory: backend
         run: |
           alembic upgrade head
+          python -c "from app.main import create_app; s = create_app().openapi(); assert '/api/v1/assurance/status' in s['paths']; assert '/api/v1/formal/results' in s['paths']"
+      - name: Run full pytest suite (V1-V5 regressions, V6 property tests, API tests)
+        working-directory: backend
+        run: |
           pytest -v
+      - name: Run bounded formal model checks and V6 assurance conformance manifest
+        run: |
+          PYTHONPATH=backend:. python formal/model_checker.py
+          PYTHONPATH=backend:. python -c "from pathlib import Path; from app.assurance.manifest import AssuranceOrchestrator; out = AssuranceOrchestrator(Path('.')).run_assurance(include_mutation=True, tests_passed_override=True); assert out['manifest']['overall_status'] == 'VERIFIED_PASS', out['manifest']"
+      - name: Upload Assurance Manifest and Formal Verification Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegismesh-v6-assurance-artifacts
+          path: |
+            formal/verification_results.json
+            assurance/latest_manifest.json
+            assurance/latest_report.json
+            assurance/history.json
 
   frontend-check:
     runs-on: ubuntu-latest
