@@ -13,6 +13,7 @@ from app.api.v1 import (
     auth,
     authorize,
     compliance,
+    compositional,
     delegations,
     effects,
     executions,
@@ -54,3 +55,4 @@ api_router.include_router(lab.router)
 api_router.include_router(experiments.router)
 api_router.include_router(analytics.router)
 api_router.include_router(assurance.router)
+api_router.include_router(compositional.router)

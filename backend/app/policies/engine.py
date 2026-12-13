@@ -89,6 +89,9 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
         if agent.status != "ACTIVE":
             violated_rules.append("DENY_AGENT_REVOKED")
             details.append(f"Agent '{agent.name}' status is {agent.status}")
+        if task.status == "PAUSED":
+            violated_rules.append("DENY_TASK_PAUSED")
+            details.append(f"Task '{task.title}' is PAUSED by compositional containment")
         identity_ms = (time.perf_counter() - t_id0) * 1000.0
 
         t_del0 = time.perf_counter()

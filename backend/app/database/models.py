@@ -411,6 +411,120 @@ class AgentKeyVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class CompositionalEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Canonical compositional security event log for cross-agent LTL monitoring."""
+
+    __tablename__ = "compositional_events"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    parent_agent_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("agents.id"), nullable=True)
+    seq_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    provenance_label: Mapped[str] = mapped_column(String(64), default="UNSPECIFIED", nullable=False, index=True)
+    capability_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("capabilities.id"), nullable=True)
+    policy_decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    effect_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    correlation_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    delegation_depth: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    estimated_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resource_units: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class TemporalMonitorRule(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Finite-trace Linear Temporal Logic (LTL) rule definition."""
+
+    __tablename__ = "temporal_monitor_rules"
+    __table_args__ = (UniqueConstraint("organization_id", "rule_id", name="uq_temporal_rule_org_rule_id"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    ltl_formula: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), default="HIGH", nullable=False)
+    enforcement_action: Mapped[str] = mapped_column(String(32), default="DENY", nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    rule_params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class TemporalMonitorViolation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Detected finite-trace LTL compositional or containment violation."""
+
+    __tablename__ = "temporal_monitor_violations"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    violation_class: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    trigger_event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    enforcement_action: Mapped[str] = mapped_column(String(32), nullable=False)
+    causal_chain_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class WorkflowBudgetPolicy(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Cross-agent execution, depth, token, and rate/pattern budget policy."""
+
+    __tablename__ = "workflow_budget_policies"
+    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_budget_policy_org_name"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    max_total_invocations: Mapped[int] = mapped_column(Integer, default=1000, nullable=False)
+    max_delegation_depth: Mapped[int] = mapped_column(Integer, default=6, nullable=False)
+    max_per_agent_operations: Mapped[int] = mapped_column(Integer, default=800, nullable=False)
+    max_recursive_calls: Mapped[int] = mapped_column(Integer, default=16, nullable=False)
+    max_resource_units: Mapped[int] = mapped_column(Integer, default=2000, nullable=False)
+    max_estimated_tokens: Mapped[int] = mapped_column(Integer, default=500000, nullable=False)
+    max_wall_seconds: Mapped[int] = mapped_column(Integer, default=3600, nullable=False)
+    max_repeated_action_pattern: Mapped[int] = mapped_column(Integer, default=400, nullable=False)
+
+
+class BudgetConsumptionRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Atomic cross-agent budget consumption and enforcement audit record."""
+
+    __tablename__ = "budget_consumption_records"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    budget_policy_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workflow_budget_policies.id"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    invocations_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    agent_invocations_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resource_units_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    estimated_tokens_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    delegation_depth_observed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    repeated_pattern_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    recursive_loop_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    reason_code: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 
