@@ -1,13 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Command, LogIn, RefreshCw, ShieldCheck, ShieldOff, UserCheck } from "lucide-react";
+import { Bell, Command, LogIn, Moon, RefreshCw, ShieldCheck, ShieldOff, Sun, UserCheck } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
 import { StatusBadge } from "./StatusBadge";
 
 export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
   const { workspace, health, pendingApprovalsCount, loading, error, refresh } = useWorkspace();
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem("aegismesh_theme") : null;
+    const isDark = saved === "dark";
+    setDarkMode(isDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    window.localStorage.setItem("aegismesh_theme", next ? "dark" : "light");
+  };
 
   return (
     <header className="h-14 border-b border-borderSubtle bg-slatePanel/90 backdrop-blur px-6 flex items-center justify-between gap-4">
@@ -85,6 +100,15 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
             </>
           )}
         </Link>
+
+        <button
+          onClick={toggleTheme}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-borderSubtle bg-slateElevated hover:border-amberGold/40 text-xs text-steelPlatinum transition-colors"
+          title={darkMode ? "Switch to V7 Bright Pearl-White Spatial Theme" : "Switch to Secondary Dark Theme"}
+          aria-label="Toggle color theme"
+        >
+          {darkMode ? <Sun className="h-3.5 w-3.5 text-amberGold" /> : <Moon className="h-3.5 w-3.5 text-amberGold" />}
+        </button>
 
         <button
           onClick={() => void refresh()}

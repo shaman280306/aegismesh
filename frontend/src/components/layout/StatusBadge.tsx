@@ -55,6 +55,17 @@ const TONE_CLASSES: Record<string, string> = {
   INCONCLUSIVE: "bg-amberGold/15 text-amberGold border-amberGold/40",
   NOT_TESTED: "bg-slateElevated text-steelMuted border-borderSubtle",
   NOT_APPLICABLE: "bg-slateElevated text-steelMuted border-borderSubtle",
+  PENDING_HUMAN_REVIEW: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  APPROVED_ACTIVATED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  ROLLED_BACK: "bg-slateElevated text-steelMuted border-borderSubtle",
+  BREACHED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  PAUSE_TASK: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  QUARANTINE_AGENT: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  TRUNCATION_DETECTED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  ROLLBACK_DETECTED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  SPLIT_VIEW_DETECTED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  AEGISMESH_FULL: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  UNPROTECTED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
 };
 
 export function StatusBadge({ label }: { label: string }) {

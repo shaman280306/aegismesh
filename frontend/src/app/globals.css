@@ -3,30 +3,80 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
+  --aegis-canvas: 246 249 252;
+  --aegis-panel: 255 255 255;
+  --aegis-elevated: 239 245 253;
+  --aegis-border: 214 226 242;
+  --aegis-primary: 37 99 235;
+  --aegis-primary-hover: 29 78 216;
+  --aegis-cyan: 8 145 178;
+  --aegis-indigo: 79 70 229;
+  --aegis-ink: 15 23 42;
+  --aegis-muted: 71 85 105;
+  --aegis-verified: 5 150 105;
+  --aegis-taint: 217 119 6;
+  --aegis-blocked: 225 29 72;
+}
+
+html.dark {
   color-scheme: dark;
+  --aegis-canvas: 7 7 9;
+  --aegis-panel: 14 15 19;
+  --aegis-elevated: 20 22 29;
+  --aegis-border: 28 30 38;
+  --aegis-primary: 245 158 11;
+  --aegis-primary-hover: 217 119 6;
+  --aegis-cyan: 56 189 248;
+  --aegis-indigo: 226 232 240;
+  --aegis-ink: 226 232 240;
+  --aegis-muted: 148 163 184;
+  --aegis-verified: 16 185 129;
+  --aegis-taint: 245 158 11;
+  --aegis-blocked: 244 63 94;
 }
 
 body {
-  background-color: #070709;
-  color: #e2e8f0;
+  background-color: rgb(var(--aegis-canvas));
+  color: rgb(var(--aegis-ink));
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Institutional Obsidian & Tungsten scrollbar */
+html:not(.dark) body {
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.06), transparent 40%),
+    radial-gradient(circle at 88% 12%, rgba(8, 145, 178, 0.06), transparent 42%);
+}
+
+/* Contrast bridge for existing V1-V6 pages in Bright-First Spatial mode */
+html:not(.dark) .text-slate-100 { color: #0f172a; }
+html:not(.dark) .text-slate-200 { color: #1e293b; }
+html:not(.dark) .text-slate-300 { color: #334155; }
+html:not(.dark) .text-slate-400 { color: #475569; }
+html:not(.dark) .text-slate-500 { color: #64748b; }
+html:not(.dark) .bg-slate-950,
+html:not(.dark) .bg-slate-900 { background-color: #f1f5f9; }
+html:not(.dark) .bg-slate-800 { background-color: #e2e8f0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #070709;
+  background: rgb(var(--aegis-canvas));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1c1e26;
+  background: rgb(var(--aegis-border));
   border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #2e3240;
 }

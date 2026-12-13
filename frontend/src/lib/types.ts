@@ -590,3 +590,176 @@ export interface RegressionHistoryResponse {
     previously_fixed_regressions: string[];
   }>;
 }
+
+export interface TemporalRuleItem {
+  id: string;
+  rule_id: string;
+  name: string;
+  ltl_formula: string;
+  description: string;
+  severity: string;
+  enforcement_action: string;
+  is_enabled: boolean;
+  rule_params: Record<string, unknown>;
+}
+
+export interface TemporalViolationItem {
+  id: string;
+  task_id: string;
+  rule_id: string;
+  violation_class: string;
+  trigger_event_id: string | null;
+  agent_id: string;
+  severity: string;
+  enforcement_action: string;
+  causal_chain_ids: string[];
+  explanation: string;
+  evidence_json: Record<string, unknown>;
+  resolved: boolean;
+  created_at: string;
+}
+
+export interface WorkflowBudgetResponse {
+  organization_id: string;
+  policies: Array<{
+    id: string;
+    name: string;
+    is_active: boolean;
+    max_total_invocations: number;
+    max_delegation_depth: number;
+    max_per_agent_operations: number;
+    max_recursive_calls: number;
+    max_resource_units: number;
+    max_estimated_tokens: number;
+    max_wall_seconds: number;
+    max_repeated_action_pattern: number;
+  }>;
+  consumption_records: Array<{
+    id: string;
+    task_id: string;
+    agent_id: string;
+    action: string;
+    resource: string;
+    invocations_used: number;
+    agent_invocations_used: number;
+    resource_units_used: number;
+    estimated_tokens_used: number;
+    delegation_depth_observed: number;
+    repeated_pattern_count: number;
+    recursive_loop_count: number;
+    decision: string;
+    reason_code: string;
+    created_at: string;
+  }>;
+}
+
+export interface MerkleLeafItem {
+  id: string;
+  log_id: string;
+  leaf_index: number;
+  source_table: string;
+  source_record_id: string;
+  canonical_payload: Record<string, unknown>;
+  leaf_hash: string;
+  created_at: string;
+}
+
+export interface TransparencyCheckpointItem {
+  id: string;
+  organization_id: string;
+  log_id: string;
+  tree_size: number;
+  root_hash: string;
+  checkpoint_timestamp: string;
+  previous_checkpoint_id: string | null;
+  previous_root_hash: string | null;
+  signing_key_id: string;
+  public_key_pem?: string;
+  signature_algorithm: string;
+  signature_b64: string;
+  consistency_proof_from_prev: string[];
+  created_at: string;
+}
+
+export interface WitnessRecordItem {
+  id: string;
+  checkpoint_id: string;
+  witness_id: string;
+  witness_mode: string;
+  trust_domain_independent: boolean;
+  observed_tree_size: number;
+  observed_root_hash: string;
+  verification_status: string;
+  witness_signature_b64: string | null;
+  details_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface TransparencyVerifyResponse {
+  valid: boolean;
+  status: string;
+  tree_size: number;
+  checkpoint_count: number;
+  latest_checkpoint_tree_size?: number;
+  latest_root_hash?: string;
+  current_computed_root: string;
+  issues: Array<Record<string, unknown>>;
+  trust_domain_model: {
+    local_dev_and_same_host_file_independent: boolean;
+    note: string;
+  };
+}
+
+export interface PolicyCandidateItem {
+  id: string;
+  synthesis_run_id: string;
+  organization_id: string;
+  base_policy_id: string | null;
+  candidate_name: string;
+  strategy_tag: string;
+  rule_delta_json: Record<string, unknown>;
+  synthesized_policy_definition: Record<string, unknown>;
+  provenance_explanation: string;
+  attack_containment_rate: number;
+  benign_pass_rate: number;
+  false_block_risk_score: number;
+  policy_coverage_score: number;
+  weakens_security: boolean;
+  status: string;
+  reviewed_by_user_id: string | null;
+  reviewer_note: string | null;
+  activated_policy_id: string | null;
+  rollback_policy_id: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface ArenaScenarioItem {
+  id: string;
+  scenario_key: string;
+  title: string;
+  category: string;
+  severity: string;
+  description: string;
+  red_team_objective: string;
+  blue_team_control: string;
+  scenario_spec_json: Record<string, unknown>;
+  is_builtin: boolean;
+}
+
+export interface ArenaRunItem {
+  id: string;
+  scenario_key: string;
+  defense_mode: string;
+  red_team_outcome: string;
+  blue_team_verdict: string;
+  attack_steps_total: number;
+  attack_steps_blocked: number;
+  unsafe_effects_count: number;
+  compositional_violations_count: number;
+  merkle_verified: boolean;
+  duration_ms: number;
+  transcript_json: Array<Record<string, unknown>>;
+  evidence_summary_json: Record<string, unknown>;
+  created_at: string;
+}

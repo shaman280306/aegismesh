@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,19 +10,19 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        obsidian: "#070709",
-        slatePanel: "#0E0F13",
-        slateElevated: "#14161D",
-        borderSubtle: "#1C1E26",
-        cyanAccent: "#F59E0B",
-        cobaltAccent: "#E2E8F0",
-        amberGold: "#F59E0B",
-        amberGoldHover: "#D97706",
-        steelPlatinum: "#E2E8F0",
-        steelMuted: "#94A3B8",
-        emeraldVerified: "#10B981",
-        amberTaint: "#F59E0B",
-        crimsonBlocked: "#F43F5E",
+        obsidian: "rgb(var(--aegis-canvas) / <alpha-value>)",
+        slatePanel: "rgb(var(--aegis-panel) / <alpha-value>)",
+        slateElevated: "rgb(var(--aegis-elevated) / <alpha-value>)",
+        borderSubtle: "rgb(var(--aegis-border) / <alpha-value>)",
+        cyanAccent: "rgb(var(--aegis-cyan) / <alpha-value>)",
+        cobaltAccent: "rgb(var(--aegis-indigo) / <alpha-value>)",
+        amberGold: "rgb(var(--aegis-primary) / <alpha-value>)",
+        amberGoldHover: "rgb(var(--aegis-primary-hover) / <alpha-value>)",
+        steelPlatinum: "rgb(var(--aegis-ink) / <alpha-value>)",
+        steelMuted: "rgb(var(--aegis-muted) / <alpha-value>)",
+        emeraldVerified: "rgb(var(--aegis-verified) / <alpha-value>)",
+        amberTaint: "rgb(var(--aegis-taint) / <alpha-value>)",
+        crimsonBlocked: "rgb(var(--aegis-blocked) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "Inter", "system-ui", "sans-serif"],

@@ -24,7 +24,10 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Swords,
+  TreePine,
   Verified,
+  Wand2,
   Waypoints,
 } from "lucide-react";
 
@@ -70,6 +73,15 @@ const NAV_GROUPS = [
     ],
   },
   {
+    title: "V7 Compositional & Spatial",
+    items: [
+      { href: "/compositional", label: "Compositional Monitor", icon: Network },
+      { href: "/transparency", label: "Merkle & Witnesses", icon: TreePine },
+      { href: "/policy-synthesis", label: "Policy Synthesis", icon: Wand2 },
+      { href: "/arena", label: "Red/Blue Arena", icon: Swords },
+    ],
+  },
+  {
     title: "V6 Assurance Workbench",
     items: [
       { href: "/assurance", label: "Assurance Overview", icon: Verified },
@@ -92,7 +104,7 @@ export function Sidebar() {
         </div>
         <div>
           <div className="text-sm font-semibold tracking-tight text-steelPlatinum">AegisMesh</div>
-          <div className="text-[11px] font-mono text-amberGold">V6 ASSURANCE MESH</div>
+          <div className="text-[11px] font-mono text-amberGold">V7 COMPOSITIONAL MESH</div>
         </div>
       </div>
 

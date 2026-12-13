@@ -4,6 +4,8 @@ import type {
   AgentItem,
   AnalyticsReport,
   ApprovalRequestItem,
+  ArenaRunItem,
+  ArenaScenarioItem,
   AssuranceStatusResponse,
   AuditIntegrityReport,
   AuditLedger,
@@ -20,7 +22,9 @@ import type {
   HealthStatus,
   KnowledgeDocumentItem,
   McpToolManifestItem,
+  MerkleLeafItem,
   OwaspPostureItem,
+  PolicyCandidateItem,
   PolicyItem,
   RagQueryResult,
   RegressionHistoryResponse,
@@ -29,7 +33,13 @@ import type {
   SharedMemoryItem,
   TaskItem,
   TelemetrySummaryResponse,
+  TemporalRuleItem,
+  TemporalViolationItem,
+  TransparencyCheckpointItem,
+  TransparencyVerifyResponse,
   WhatIfReplayResponse,
+  WitnessRecordItem,
+  WorkflowBudgetResponse,
   WorkspaceBootstrap,
 } from "./types";
 
@@ -371,4 +381,92 @@ export const api = {
   getConformanceControls: () => apiFetch<ConformanceControlsResponse>("/conformance/controls"),
   getRegressionsHistory: () => apiFetch<RegressionHistoryResponse>("/regressions/history"),
   getV6ResearchExperiments: () => apiFetch<Record<string, unknown>>("/research/experiments"),
+
+  // V7 Compositional, Merkle Transparency, Policy Synthesis & Arena
+  getTemporalMonitors: (orgId: string) =>
+    apiFetch<{ organization_id: string; total_rules: number; rules: TemporalRuleItem[] }>(
+      `/compositional/monitors?organization_id=${encodeURIComponent(orgId)}`
+    ),
+  listCompositionalViolations: (orgId: string) =>
+    apiFetch<TemporalViolationItem[]>(`/compositional/violations?organization_id=${encodeURIComponent(orgId)}`),
+  getWorkflowBudgets: (orgId: string) =>
+    apiFetch<WorkflowBudgetResponse>(`/compositional/budgets?organization_id=${encodeURIComponent(orgId)}`),
+  getCompositionalTaskTrace: (orgId: string, taskId: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/compositional/tasks/${taskId}/trace?organization_id=${encodeURIComponent(orgId)}`
+    ),
+
+  syncMerkleAuditLeaves: (orgId: string) =>
+    apiFetch<Record<string, unknown>>(`/transparency/sync?organization_id=${encodeURIComponent(orgId)}`, {
+      method: "POST",
+    }),
+  listMerkleLeaves: (orgId: string) =>
+    apiFetch<MerkleLeafItem[]>(`/transparency/leaves?organization_id=${encodeURIComponent(orgId)}`),
+  createTransparencyCheckpoint: (orgId: string) =>
+    apiFetch<{ checkpoint: TransparencyCheckpointItem; witness_record: WitnessRecordItem }>(
+      "/transparency/checkpoints",
+      {
+        method: "POST",
+        body: JSON.stringify({ organization_id: orgId, sync_audit_records: true }),
+      }
+    ),
+  listTransparencyCheckpoints: (orgId: string) =>
+    apiFetch<TransparencyCheckpointItem[]>(
+      `/transparency/checkpoints?organization_id=${encodeURIComponent(orgId)}`
+    ),
+  listWitnessRecords: (orgId: string) =>
+    apiFetch<WitnessRecordItem[]>(`/transparency/witnesses?organization_id=${encodeURIComponent(orgId)}`),
+  getInclusionProof: (orgId: string, leafIndex: number) =>
+    apiFetch<Record<string, unknown>>(
+      `/transparency/inclusion-proof/${leafIndex}?organization_id=${encodeURIComponent(orgId)}`
+    ),
+  verifyTransparencyIntegrity: (orgId: string) =>
+    apiFetch<TransparencyVerifyResponse>(`/transparency/verify?organization_id=${encodeURIComponent(orgId)}`),
+  simulateSplitViewDemo: () =>
+    apiFetch<Record<string, unknown>>("/transparency/simulate-split-view", { method: "POST" }),
+
+  runPolicySynthesis: (orgId: string, extraTraces: Array<Record<string, unknown>> = []) =>
+    apiFetch<{ run: Record<string, unknown>; candidates: PolicyCandidateItem[]; report: Record<string, unknown> }>(
+      "/policy-synthesis/run",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          organization_id: orgId,
+          include_formal_counterexamples: true,
+          extra_traces: extraTraces,
+        }),
+      }
+    ),
+  listSynthesisCandidates: (orgId: string) =>
+    apiFetch<PolicyCandidateItem[]>(`/policy-synthesis/candidates?organization_id=${encodeURIComponent(orgId)}`),
+  approveSynthesisCandidate: (orgId: string, candidateId: string, note: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/policy-synthesis/candidates/${candidateId}/approve?organization_id=${encodeURIComponent(orgId)}`,
+      { method: "POST", body: JSON.stringify({ reviewer_note: note }) }
+    ),
+  rollbackSynthesisCandidate: (orgId: string, candidateId: string, note: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/policy-synthesis/candidates/${candidateId}/rollback?organization_id=${encodeURIComponent(orgId)}`,
+      { method: "POST", body: JSON.stringify({ reviewer_note: note }) }
+    ),
+
+  listArenaScenarios: (orgId: string) =>
+    apiFetch<ArenaScenarioItem[]>(`/arena/scenarios?organization_id=${encodeURIComponent(orgId)}`),
+  runArenaScenario: (orgId: string, scenarioKey: string, defenseMode: string) =>
+    apiFetch<ArenaRunItem>(`/arena/scenarios/${scenarioKey}/run`, {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId, defense_mode: defenseMode }),
+    }),
+  runArenaSuite: (orgId: string, modes = ["AEGISMESH_FULL", "UNPROTECTED"]) =>
+    apiFetch<{ total_runs: number; modes: Record<string, Record<string, number>>; runs: ArenaRunItem[] }>(
+      "/arena/run-suite",
+      {
+        method: "POST",
+        body: JSON.stringify({ organization_id: orgId, defense_modes: modes }),
+      }
+    ),
+  listArenaRuns: (orgId: string) =>
+    apiFetch<ArenaRunItem[]>(`/arena/runs?organization_id=${encodeURIComponent(orgId)}`),
+  getMcpTransportHealth: (orgId: string) =>
+    apiFetch<Record<string, unknown>>(`/mcp/transport-health?organization_id=${encodeURIComponent(orgId)}`),
 };
