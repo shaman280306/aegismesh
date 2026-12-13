@@ -8,6 +8,7 @@ from app.api.v1 import (
     alerts,
     analytics,
     approvals,
+    arena,
     assurance,
     audit,
     auth,
@@ -60,3 +61,4 @@ api_router.include_router(assurance.router)
 api_router.include_router(compositional.router)
 api_router.include_router(transparency.router)
 api_router.include_router(policy_synthesis.router)
+api_router.include_router(arena.router)

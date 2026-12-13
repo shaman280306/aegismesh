@@ -597,6 +597,7 @@ class TransparencyService:
             "previous_checkpoint_id": ckpt.previous_checkpoint_id,
             "previous_root_hash": ckpt.previous_root_hash,
             "signing_key_id": ckpt.signing_key_id,
+            "public_key_pem": ckpt.public_key_pem,
             "signature_algorithm": ckpt.signature_algorithm,
             "signature_b64": ckpt.signature_b64,
             "consistency_proof_from_prev": ckpt.consistency_proof_from_prev,

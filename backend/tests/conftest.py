@@ -21,6 +21,7 @@ from app.database.session import get_engine, get_session_factory, reset_engine
 from app.delegation.service import clear_nonce_cache
 from app.execution.service import get_sandbox_store
 from app.main import create_app
+from app.mcp.transport import get_correlation_guard
 
 
 @pytest.fixture()
@@ -37,6 +38,7 @@ def isolated_env(tmp_path: Path):
     get_sandbox_store().reset()
     get_rate_limiter().reset(capacity=500, refill_per_sec=100.0)
     get_telemetry().reset()
+    get_correlation_guard().reset()
 
     import app.database.models  # noqa: F401
 

@@ -648,6 +648,49 @@ class PolicyCandidateEvidence(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     trace_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
 
 
+class ArenaScenario(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 6: Reproducible synthetic Red-Team/Blue-Team multi-agent security scenario."""
+
+    __tablename__ = "arena_scenarios"
+    __table_args__ = (UniqueConstraint("organization_id", "scenario_key", name="uq_arena_org_scenario_key"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scenario_key: Mapped[str] = mapped_column(String(96), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(32), default="HIGH", nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    red_team_objective: Mapped[str] = mapped_column(Text, nullable=False)
+    blue_team_control: Mapped[str] = mapped_column(Text, nullable=False)
+    scenario_spec_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class ArenaExecutionRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 6: Executed Red-Team/Blue-Team scenario trace and defense verdict."""
+
+    __tablename__ = "arena_execution_runs"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scenario_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("arena_scenarios.id"), nullable=True)
+    scenario_key: Mapped[str] = mapped_column(String(96), nullable=False, index=True)
+    defense_mode: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    red_team_outcome: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    blue_team_verdict: Mapped[str] = mapped_column(String(64), nullable=False)
+    attack_steps_total: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    attack_steps_blocked: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    unsafe_effects_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    compositional_violations_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    merkle_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    transcript_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    evidence_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 
