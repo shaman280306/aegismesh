@@ -82,6 +82,7 @@ def get_agent(agent_id: str, organization_id: str = Query(...), db: Session = De
         .all()
     )
     out = _serialize_agent(agent)
+    out["key_versions"] = IdentityService.list_key_versions(db, organization_id, agent.id)
     out["capabilities"] = [
         {
             "id": c.id,
@@ -137,3 +138,45 @@ def restore_agent(
         raise TenantIsolationError("Cross-tenant agent restore denied")
     agent = IdentityService.restore_agent(db, organization_id, agent_id)
     return _serialize_agent(agent)
+
+
+class RotateKeyRequest(BaseModel):
+    organization_id: str
+    grace_hours: int = 24
+    revoke_previous: bool = False
+
+
+@router.post("/{agent_id}/rotate-key")
+def rotate_agent_key(
+    agent_id: str,
+    body: RotateKeyRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
+        raise TenantIsolationError("Cross-tenant key rotation denied")
+    return IdentityService.rotate_agent_key(
+        db=db,
+        organization_id=body.organization_id,
+        agent_id=agent_id,
+        grace_hours=body.grace_hours,
+        revoke_previous=body.revoke_previous,
+    )
+
+
+@router.post("/{agent_id}/keys/{version}/revoke")
+def revoke_agent_key_version(
+    agent_id: str,
+    version: int,
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
+        raise TenantIsolationError("Cross-tenant key version revocation denied")
+    kv = IdentityService.revoke_key_version(db, organization_id, agent_id, version)
+    return {
+        "agent_id": kv.agent_id,
+        "version": kv.version,
+        "status": kv.status,
+    }

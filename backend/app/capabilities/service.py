@@ -1,16 +1,50 @@
-"""Capability token payload canonicalization, signing, and scope subset algebra."""
+"""Capability token payload canonicalization, KMS-aware key-version signing, and traversal-hardened scope algebra."""
 
 from datetime import datetime, timezone
+import posixpath
 from typing import Any
+import unicodedata
+from urllib.parse import unquote
+
+from sqlalchemy.orm import Session
 
 from app.core.security import sign_ed25519, verify_ed25519
-from app.database.models import Agent, Capability
+from app.database.models import Agent, AgentKeyVersion, Capability
 
 
 def normalize_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _strip_zero_width_and_nfkc(text: str) -> str:
+    cleaned = "".join(ch for ch in (text or "") if ch not in ("\u200b", "\u200c", "\u200d", "\ufeff", "\u00ad"))
+    return unicodedata.normalize("NFKC", cleaned)
+
+
+def has_path_traversal(uri: str) -> bool:
+    """Detect raw, encoded, Unicode-smuggled, or backslash directory traversal sequences."""
+    decoded = _strip_zero_width_and_nfkc(unquote(uri or ""))
+    normalized_slash = decoded.replace("\\", "/")
+    if ".." in normalized_slash.split("/"):
+        return True
+    if "../" in normalized_slash or "/.." in normalized_slash or "\\" in decoded:
+        return True
+    return False
+
+
+def normalize_resource_uri(uri: str) -> str:
+    """Canonicalize scheme://path using posixpath.normpath while preserving trailing wildcard."""
+    raw = unquote(uri or "").strip().replace("\\", "/")
+    if "://" in raw:
+        scheme, rest = raw.split("://", 1)
+        is_wild = rest.endswith("/*")
+        norm = posixpath.normpath("/" + rest).lstrip("/")
+        if is_wild and not norm.endswith("/*"):
+            norm = norm.rstrip("/") + "/*"
+        return f"{scheme}://{norm}"
+    return posixpath.normpath(raw)
 
 
 def is_action_subset(child_actions: list[str], parent_actions: list[str]) -> bool:
@@ -20,16 +54,20 @@ def is_action_subset(child_actions: list[str], parent_actions: list[str]) -> boo
 
 
 def resource_pattern_covers(parent_pattern: str, child_or_target: str) -> bool:
-    """Return True if parent_pattern covers child_or_target without path traversal."""
+    """Return True if parent_pattern covers normalized child_or_target without path traversal."""
     if not parent_pattern or not child_or_target:
         return False
-    if ".." in child_or_target.split("/"):
+    if has_path_traversal(parent_pattern) or has_path_traversal(child_or_target):
         return False
-    if parent_pattern == "*" or parent_pattern == child_or_target:
+
+    norm_parent = normalize_resource_uri(parent_pattern)
+    norm_child = normalize_resource_uri(child_or_target)
+
+    if norm_parent == "*" or norm_parent == norm_child:
         return True
-    if parent_pattern.endswith("/*"):
-        prefix = parent_pattern[:-1]  # retains trailing '/'
-        return child_or_target.startswith(prefix)
+    if norm_parent.endswith("/*"):
+        prefix = norm_parent[:-1]  # retains trailing '/'
+        return norm_child.startswith(prefix)
     return False
 
 
@@ -71,7 +109,7 @@ def sign_capability(private_key_pem: str, **fields: Any) -> str:
     return sign_ed25519(private_key_pem, payload)
 
 
-def verify_capability_signature(capability: Capability, issuer_agent: Agent) -> bool:
+def verify_capability_signature(capability: Capability, issuer_agent: Agent, db: Session | None = None) -> bool:
     payload = build_capability_signing_payload(
         cap_id=capability.id,
         task_id=capability.task_id,
@@ -83,4 +121,22 @@ def verify_capability_signature(capability: Capability, issuer_agent: Agent) -> 
         nonce=capability.nonce,
         expires_at=capability.expires_at,
     )
+    if db is not None:
+        key_versions = (
+            db.query(AgentKeyVersion)
+            .filter(AgentKeyVersion.agent_id == issuer_agent.id)
+            .order_by(AgentKeyVersion.version.desc())
+            .all()
+        )
+        if key_versions:
+            now = datetime.now(timezone.utc)
+            for kv in key_versions:
+                if kv.status == "REVOKED":
+                    continue
+                if kv.status == "ROTATING_GRACE" and kv.expires_at and now >= normalize_utc(kv.expires_at):
+                    continue
+                if verify_ed25519(kv.public_key_pem, payload, capability.signature_b64):
+                    return True
+            return False
+
     return verify_ed25519(issuer_agent.public_key_pem, payload, capability.signature_b64)

@@ -1,12 +1,14 @@
 # Security Policy & Threat Controls
 
 ## Fail-Closed Design Principles
-- **Default Deny:** Missing capabilities, unknown entities, expired tokens, invalid signatures, or cross-tenant IDs always resolve to `DENY`.
+- **Default Deny:** Missing capabilities, unknown entities, expired tokens, invalid signatures, revoked key versions, path traversal URIs, or cross-tenant IDs always resolve to `DENY`.
 - **No LLM Self-Authorization:** Upstream agent outputs and LLM summaries never grant tool permissions.
-- **Taint Propagation:** Any `TAINTED_INJECTION` ancestor edge in a task blocks mutating/exfiltrating actions (`write`, `update`, `delete`, `send_external`, `export`) unless an explicit `HUMAN_APPROVED` provenance edge bound to the exact `(action, resource)` hash exists.
-- **Persistent Replay Protection:** Consumed capability nonces persist in the `consumed_nonces` table across server restarts.
+- **Taint Propagation:** Any `TAINTED_INJECTION` ancestor edge in a task blocks mutating/exfiltrating actions (`write`, `update`, `delete`, `send_external`, `export`) and shared workflow memory writes unless an explicit `HUMAN_APPROVED` override edge exists.
+- **URI Traversal Hardening:** `has_path_traversal` and `normalize_resource_uri` strip zero-width characters, decode URL escapes, and canonicalize via `posixpath.normpath` before scope comparison (`DENY_PATH_TRAVERSAL`).
+- **Persistent Replay Protection:** Consumed capability nonces persist in `consumed_nonces` across server restarts, and A2A messages enforce strictly increasing `seq_num`.
 - **Tenant Isolation:** Every entity query validates `organization_id` ownership and raises `TenantIsolationError` (HTTP 403) on mismatch.
 
-## Key & Secret Handling
-- Never commit `.env`, `*.pem`, `*.key`, or `backend/runtime_keys/`.
-- Local development uses ephemeral Ed25519 keys generated under `AEGIS_KEY_DIR` (gitignored).
+## Key & Secret Handling (AES-256-GCM Envelope KMS)
+- Agent Ed25519 private keys are encrypted at rest via `EnvelopeKmsService` (HKDF-SHA256 KEK + per-key 256-bit DEK under AES-256-GCM with AAD binding) inside `agent_key_versions`.
+- Service API keys (`am_live_...`) are stored solely as SHA-256 digests + 8-character prefixes.
+- Never commit `.env`, `*.pem`, `*.key`, `*.db*`, or `backend/runtime_keys/`.

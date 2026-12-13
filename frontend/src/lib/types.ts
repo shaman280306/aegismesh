@@ -27,6 +27,16 @@ export interface AgentCapability {
   is_revoked: boolean;
 }
 
+export interface AgentKeyVersionItem {
+  id: string;
+  version: number;
+  status: string;
+  public_key_pem: string;
+  kms_encrypted: boolean;
+  expires_at: string | null;
+  created_at: string;
+}
+
 export interface AgentItem {
   id: string;
   organization_id: string;
@@ -39,6 +49,7 @@ export interface AgentItem {
   metadata_json: Record<string, unknown>;
   created_at: string;
   capabilities?: AgentCapability[];
+  key_versions?: AgentKeyVersionItem[];
 }
 
 export interface TaskItem {
@@ -340,6 +351,78 @@ export interface SseTelemetryEvent {
   status: string;
   summary: string;
   timestamp: string;
+}
+
+export interface ForensicTimelineFrame {
+  step_index: number;
+  timestamp: string;
+  event_kind: string;
+  actor: string;
+  status: string;
+  summary: string;
+  before_state_hash: string | null;
+  after_state_hash: string | null;
+  state_mutated: boolean;
+  details: Record<string, unknown>;
+}
+
+export interface ForensicTimelineResponse {
+  task: { id: string; title: string; purpose: string; status: string; created_at: string };
+  total_frames: number;
+  timeline: ForensicTimelineFrame[];
+}
+
+export interface WhatIfReplayResponse {
+  task_id: string;
+  task_title: string;
+  candidate_policy: string;
+  dry_run_isolated: boolean;
+  total_steps: number;
+  prevented_by_what_if_count: number;
+  steps: Array<{
+    step: number;
+    agent_id: string;
+    agent_name: string;
+    action: string;
+    resource: string;
+    original_decision: string;
+    original_reason_code: string;
+    original_state_mutated: boolean;
+    what_if_decision: string;
+    what_if_reason_code: string;
+    what_if_reason_detail: string;
+    counterfactual_status: string;
+  }>;
+}
+
+export interface ComplianceEvidencePack {
+  generated_at_utc: string;
+  organization: { id: string; name: string; slug: string };
+  audit_integrity: AuditIntegrityReport;
+  telemetry_counts: Record<string, number>;
+  frameworks: {
+    OWASP_AGENTIC_TOP_10_2026: Array<{ control: string; status: string; evidence: string }>;
+    NIST_AI_RMF_1_0: Array<{ function: string; status: string; evidence: string }>;
+    SOC_2_TYPE_II: Array<{ trust_criterion: string; status: string; evidence: string }>;
+  };
+  bundle_hash: string;
+  attestation_signature_hmac_sha256: string;
+}
+
+export interface TelemetrySummaryResponse {
+  span_count: number;
+  decision_counts: Record<string, number>;
+  avg_total_ms: number;
+  avg_stage_latencies_ms: Record<string, number>;
+  recent_spans: Array<{
+    trace_id: string;
+    span_id: string;
+    operation: string;
+    decision: string;
+    total_ms: number;
+    stage_latencies_ms: Record<string, number>;
+    timestamp: string;
+  }>;
 }
 
 export interface AnalyticsReport {

@@ -19,10 +19,12 @@ const ROUTE_ITEMS = [
   { label: "Delegation Chain Explorer", path: "/delegations", group: "Identity & Policy", keywords: "capabilities attenuation" },
   { label: "Policy Engine & Simulator", path: "/policies", group: "Identity & Policy", keywords: "rules dry run" },
   { label: "Authorization Decisions Explorer", path: "/decisions", group: "Identity & Policy", keywords: "allow deny" },
+  { label: "Time-Travel Forensic Replay", path: "/forensics", group: "Identity & Policy", keywords: "what if timeline replay" },
   { label: "Tamper-Evident Audit & Effect Ledger", path: "/events", group: "Identity & Policy", keywords: "sha256 hash chain" },
-  { label: "250-Trial Benchmark & Ablations", path: "/experiments", group: "Research", keywords: "uar tcr fbr csv latex" },
+  { label: "250-Trial Benchmark & Fuzz Lab", path: "/experiments", group: "Research", keywords: "uar tcr fbr fuzz load test" },
   { label: "Behavioral ML Anomaly Detection", path: "/analytics", group: "Research", keywords: "isolation forest" },
   { label: "Research Hypothesis Reports", path: "/reports", group: "Research", keywords: "h1 h2 h3 h4 latex" },
+  { label: "Compliance & Attestation Pack", path: "/compliance", group: "Research", keywords: "owasp nist soc2 telemetry" },
   { label: "Tenant, API Keys & Integrity", path: "/settings", group: "Research", keywords: "org audit api key vault" },
   { label: "Enterprise Auth Portal", path: "/login", group: "Research", keywords: "login register jwt rbac" },
 ];

@@ -3,7 +3,7 @@
 **Every Agent. Every Delegation. Every Action. Verified.**  
 *Effect-Centric Delegation Assurance for Secure Multi-Agent AI Workflows*
 
-AegisMesh is an open-source multi-agent AI security control plane, MCP gateway, Secure RAG firewall, A2A mutual-auth bus, and empirical cybersecurity research workbench.
+AegisMesh is an open-source multi-agent AI security control plane, Envelope KMS, MCP gateway, Secure RAG firewall, A2A mutual-auth bus, forensic time-travel debugger, and empirical cybersecurity research workbench.
 
 ---
 
@@ -12,27 +12,26 @@ AegisMesh is an open-source multi-agent AI security control plane, MCP gateway, 
 ```mermaid
 flowchart LR
   U["Principal / HITL Operator"] -->|JWT / RBAC / am_live_ API Key| CP["AegisMesh Control Plane"]
-  CP -->|OWNS_TASK| S["Supervisor Agent (Ed25519)"]
+  CP -->|AES-256-GCM KMS| KMS["Multi-Version Ed25519 Key Vault"]
+  CP -->|OWNS_TASK| S["Supervisor Agent"]
   S -->|DELEGATES_TO (C_child <= C_parent)| R["Researcher Agent"]
   R <-->|Signed A2A + Seq Guard| V["Validator Agent"]
   V -->|RECOMMENDATION| E["Executor Agent"]
   R -->|TF-IDF Query + Trust Tier| RAG["Secure RAG Provenance Firewall"]
-  E -->|MCP JSON-RPC 2.0 / Tool Call| PE["Deterministic Policy Engine + MCP Guard"]
+  E -->|MCP JSON-RPC 2.0 / Tool Call| PE["Deterministic Policy Engine + Traversal Guard"]
   PE -->|ALLOW| EX["Guarded Tool & Shared Memory Execution"]
   PE -->|REQUIRE_APPROVAL| HITL["HITL Approval Queue (Signed Override)"]
   PE -->|DENY| BLK["Blocked (Zero Resource Mutation)"]
-  EX -->|SHA-256 before/after| EFF["Append-Only Hash-Chained Ledger + SSE Stream"]
+  EX -->|SHA-256 before/after| EFF["Append-Only Hash-Chained Ledger + OTel + SSE"]
+  EFF -->|Counterfactual Replay| FOR["Time-Travel Forensic & What-If Engine"]
 ```
 
-### Enterprise Security Capabilities (V1–V4)
-1. **Enterprise Auth Portal & Scoped API Key Vault (`/login`, `/settings`):** HS256 JWT authentication with RBAC (`OWNER`, `ADMIN`, `RESEARCHER`, `VIEWER`), plus SHA-256 hashed `am_live_` Service API Keys with granular scopes (`agents:write`, `authorize:eval`, `mcp:rpc`, `rag:query`, `experiments:run`, `a2a:send`, `memory:write`).
-2. **Ed25519 Cryptographic Capability Attenuation:** Every delegation edge enforces task binding, action subset (`C_child <= C_parent`), resource sub-scope without traversal, expiry, and persistent `consumed_nonces` replay protection.
-3. **Secure RAG Provenance Firewall (`/knowledge`):** CPU-native `scikit-learn` TF-IDF retrieval over chunked, SHA-256 hashed documents (`VERIFIED_INTERNAL`, `EXTERNAL_UNVERIFIED`, `POISON_QUARANTINED`) that emits DEAG provenance taint edges automatically on query.
-4. **A2A Mutual-Auth Message Bus & Memory Guard (`/mesh`):** Ed25519 signed inter-agent envelopes with strictly increasing `seq_num` replay defense and OWASP ASI05 shared-memory poisoning blocks (`DENY_TAINTED_MEMORY_WRITE`).
-5. **MCP JSON-RPC 2.0 Security Proxy (`/mcp`):** Pins canonical SHA-256 tool manifests and rejects descriptor drift (`-32003` / `DENY_MCP_DESCRIPTOR_DRIFT`).
-6. **Human-in-the-Loop (HITL) Approval Queue (`/approvals`):** Holds `REQUIRE_APPROVAL` operations with zero mutation until an authorized operator submits a signed `HUMAN_APPROVED` override.
-7. **Real-Time SSE SOC Command & OWASP Posture (`/dashboard`):** Streams live telemetry over `GET /api/v1/stream/events` with live OWASP Agentic Top 10 (`ASI01`–`ASI06`) posture tracking and one-click agent quarantine/restore.
-8. **Statistical Ablation & External Corpus Benchmarks (`/experiments`):** Runs 250-trial 8-mode ablation suites (with 95% CIs, P50/P95/P99, CSV/LaTeX exports) plus the 40-case curated AgentDojo/InjecAgent suite.
+### Enterprise Security Capabilities (V1–V5)
+1. **AES-256-GCM Envelope KMS & Automated Key Rotation (`backend/app/core/kms.py`):** Derives KEKs via HKDF-SHA256 from `AEGIS_SECRET_KEY`, wraps per-agent Ed25519 keys in `agent_key_versions`, and supports zero-downtime key rotation (`ROTATING_GRACE`) and instant version revocation.
+2. **Time-Travel Forensic Replay & Counterfactual What-If Simulator (`/forensics`):** Reconstructs step-by-step execution timelines and replays historical attack tasks against candidate policy rules (`PREVENTED_BY_WHAT_IF`) without mutating production audit records.
+3. **Adversarial Fuzzing & Path-Traversal Hardening (`/experiments`):** Deterministic 120-case security fuzzer across 6 evasion classes (Unicode zero-width smuggling, Base64/JSON encapsulation, `posixpath.normpath` `../` traversal, clock-skew expiry races, nonce replay collisions, and malformed MCP JSON-RPC), plus a 500-op sequential & burst load benchmark.
+4. **OpenTelemetry Spans, Prometheus `/metrics` & Signed Compliance Packs (`/compliance`):** Tracks per-stage latency (`identity_ms`, `delegation_ms`, `provenance_ms`, `policy_ms`, `effect_hash_ms`), exports Prometheus metrics, and generates HMAC-SHA256 attested **OWASP Agentic Top 10 (2026)**, **NIST AI RMF 1.0**, and **SOC 2 Type II** evidence packs.
+5. **Zero-Trust Gateways & Auth (`V1–V4`):** Enterprise `/login` + `am_live_` API Key Vault, Secure RAG Firewall (`/knowledge`), A2A Mutual-Auth & ASI05 Memory Guard (`/mesh`), MCP JSON-RPC 2.0 Proxy (`/mcp`), HITL Approvals (`/approvals`), Live SSE SOC (`/dashboard`), and Groq/OpenAI/Ollama Live LLM Mode (`/lab`).
 
 ---
 
@@ -50,24 +49,14 @@ $env:NEXT_TELEMETRY_DISABLED="1"
 npm run dev
 ```
 
-Open `http://localhost:3000`:
-- Press `Ctrl+K` for the Command Palette.
-- Visit `/login` for JWT role login or one-click Demo Researcher access.
-- Visit `/dashboard` for live SSE telemetry and OWASP `ASI01`–`ASI06` posture.
-- Visit `/knowledge` for the Secure RAG Firewall and `/mesh` for A2A Mutual-Auth & Shared Memory Guard.
-
----
-
-## Reproducible Paper Artifacts & Tests
+## Verification & Reproducible Research
 ```powershell
-# Generate 250-trial JSON, IEEE booktabs LaTeX, and Markdown summary
-python research/generate_paper_artifacts.py --trials 250 --seed 42
-
-# Run complete backend test suite
+# Complete pytest suite (V1-V5)
 cd backend && .\.venv\Scripts\pytest.exe -v
 
 # Typecheck & build frontend
 cd frontend && npx tsc --noEmit && npm run build
-```
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render + Neon PostgreSQL + Vercel deployment.
+# Generate 250-trial JSON, IEEE booktabs LaTeX, and Markdown summary
+python research/generate_paper_artifacts.py --trials 250 --seed 42
+```

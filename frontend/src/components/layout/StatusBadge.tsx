@@ -35,6 +35,10 @@ const TONE_CLASSES: Record<string, string> = {
   REJECTED_REPLAY_SEQ: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   REJECTED_REVOKED_SENDER: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   DENY_TAINTED_MEMORY_WRITE: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
+  ROTATING_GRACE: "bg-amberGold/15 text-amberGold border-amberGold/40",
+  PREVENTED_BY_WHAT_IF: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  ATTESTED: "bg-emeraldVerified/10 text-emeraldVerified border-emeraldVerified/30",
+  NON_COMPLIANT: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   CRITICAL: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
   TAMPERED: "bg-crimsonBlocked/15 text-crimsonBlocked border-crimsonBlocked/40",
 };

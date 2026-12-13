@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+import time
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -15,6 +16,7 @@ from simulator.environments.sandbox_store import SandboxStore  # noqa: E402
 from app.approvals.service import ApprovalService
 from app.audit.service import HashChainService
 from app.authorization.service import AuthorizationService
+from app.core.telemetry import get_telemetry
 from app.database.models import ExecutionEvent
 from app.effects.service import EffectService
 
@@ -43,6 +45,7 @@ class ExecutionService:
         store = sandbox_store or _DEFAULT_SANDBOX
         payload = request_payload or {}
 
+        t_eff0 = time.perf_counter()
         before_hash = store.state_hash(resource)
         decision_rec, eval_result = AuthorizationService.authorize(
             db=db,
@@ -73,6 +76,15 @@ class ExecutionService:
             exec_status = "BLOCKED_BY_POLICY"
 
         after_hash = store.state_hash(resource)
+        effect_hash_ms = (time.perf_counter() - t_eff0) * 1000.0 - eval_result.latency_ms
+        stage_latencies = {**eval_result.stage_latencies_ms, "effect_hash_ms": max(0.0, effect_hash_ms)}
+        get_telemetry().record_span(
+            operation=f"execution.{action}",
+            decision=eval_result.decision,
+            total_ms=eval_result.latency_ms + max(0.0, effect_hash_ms),
+            stage_latencies_ms=stage_latencies,
+            attributes={"task_id": task_id, "agent_id": agent_id, "resource": resource},
+        )
 
         if decision_rec is None:
             return {

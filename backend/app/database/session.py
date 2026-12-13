@@ -62,6 +62,9 @@ def reset_engine() -> None:
         _engine.dispose()
     _engine = None
     _SessionLocal = None
+    from app.audit.service import clear_chain_tail_cache
+
+    clear_chain_tail_cache()
 
 
 def get_db() -> Generator[Session, None, None]:

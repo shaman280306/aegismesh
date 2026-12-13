@@ -1,5 +1,6 @@
-"""Agent identity registration, Ed25519 key verification, and containment revocation."""
+"""Agent identity registration, AES-256-GCM KMS key wrapping, rotation, and containment."""
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -9,15 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AegisMeshError, ResourceNotFoundError, TenantIsolationError
+from app.core.kms import EnvelopeKmsService
 from app.core.security import generate_ed25519_keypair
-from app.database.models import Agent, Capability, SecurityAlert
+from app.database.models import Agent, AgentKeyVersion, Capability, SecurityAlert
+from app.database.session import get_session_factory
 
 
-def _key_file_path(organization_id: str, agent_id: str) -> Path:
-    settings = get_settings()
-    key_dir = Path(settings.aegis_key_dir) / organization_id
-    key_dir.mkdir(parents=True, exist_ok=True)
-    return key_dir / f"{agent_id}.pem"
+def _kms_aad(organization_id: str, agent_id: str, version: int) -> str:
+    return f"{organization_id}:{agent_id}:v{version}"
 
 
 class IdentityService:
@@ -74,9 +74,22 @@ class IdentityService:
         db.add(agent)
         db.flush()
 
+        encrypted_priv: str | None = None
         if generated_private_pem:
-            _key_file_path(organization_id, agent.id).write_text(generated_private_pem, encoding="utf-8")
+            encrypted_priv = EnvelopeKmsService.encrypt_private_key(
+                generated_private_pem, aad=_kms_aad(organization_id, agent.id, 1)
+            )
 
+        db.add(
+            AgentKeyVersion(
+                agent_id=agent.id,
+                organization_id=organization_id,
+                version=1,
+                public_key_pem=public_key_pem,
+                encrypted_private_key_b64=encrypted_priv,
+                status="ACTIVE",
+            )
+        )
         db.commit()
         db.refresh(agent)
         return agent, generated_private_pem
@@ -100,11 +113,147 @@ class IdentityService:
         )
 
     @staticmethod
-    def get_local_private_key(organization_id: str, agent_id: str) -> str | None:
-        path = _key_file_path(organization_id, agent_id)
-        if path.exists():
-            return path.read_text(encoding="utf-8")
-        return None
+    def list_key_versions(db: Session, organization_id: str, agent_id: str) -> list[dict[str, Any]]:
+        rows = (
+            db.query(AgentKeyVersion)
+            .filter(AgentKeyVersion.organization_id == organization_id, AgentKeyVersion.agent_id == agent_id)
+            .order_by(AgentKeyVersion.version.desc())
+            .all()
+        )
+        return [
+            {
+                "id": r.id,
+                "version": r.version,
+                "status": r.status,
+                "public_key_pem": r.public_key_pem,
+                "kms_encrypted": bool(r.encrypted_private_key_b64),
+                "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in rows
+        ]
+
+    @staticmethod
+    def get_local_private_key(organization_id: str, agent_id: str, db: Session | None = None) -> str | None:
+        own_session = db is None
+        session = db or get_session_factory()()
+        try:
+            kv = (
+                session.query(AgentKeyVersion)
+                .filter(
+                    AgentKeyVersion.organization_id == organization_id,
+                    AgentKeyVersion.agent_id == agent_id,
+                    AgentKeyVersion.status == "ACTIVE",
+                )
+                .order_by(AgentKeyVersion.version.desc())
+                .first()
+            )
+            if kv and kv.encrypted_private_key_b64:
+                return EnvelopeKmsService.decrypt_private_key(
+                    kv.encrypted_private_key_b64, aad=_kms_aad(organization_id, agent_id, kv.version)
+                )
+
+            # Seamless legacy V1-V4 disk PEM migration into AES-256-GCM KMS
+            legacy_pem_path = Path(get_settings().aegis_key_dir) / organization_id / f"{agent_id}.pem"
+            if legacy_pem_path.exists():
+                pem = legacy_pem_path.read_text(encoding="utf-8")
+                agent = session.query(Agent).filter(Agent.id == agent_id).first()
+                if agent and not kv:
+                    session.add(
+                        AgentKeyVersion(
+                            agent_id=agent_id,
+                            organization_id=organization_id,
+                            version=1,
+                            public_key_pem=agent.public_key_pem,
+                            encrypted_private_key_b64=EnvelopeKmsService.encrypt_private_key(
+                                pem, aad=_kms_aad(organization_id, agent_id, 1)
+                            ),
+                            status="ACTIVE",
+                        )
+                    )
+                    session.commit()
+                return pem
+            return None
+        finally:
+            if own_session:
+                session.close()
+
+    @classmethod
+    def rotate_agent_key(
+        cls,
+        db: Session,
+        organization_id: str,
+        agent_id: str,
+        grace_hours: int = 24,
+        revoke_previous: bool = False,
+    ) -> dict[str, Any]:
+        agent = cls.get_agent(db, organization_id, agent_id)
+        if agent.status == "REVOKED":
+            raise AegisMeshError("Cannot rotate keys for a permanently REVOKED agent", code="AGENT_REVOKED", status_code=400)
+
+        now = datetime.now(timezone.utc)
+        existing_versions = (
+            db.query(AgentKeyVersion)
+            .filter(AgentKeyVersion.organization_id == organization_id, AgentKeyVersion.agent_id == agent.id)
+            .order_by(AgentKeyVersion.version.desc())
+            .all()
+        )
+        next_version = (existing_versions[0].version + 1) if existing_versions else 1
+
+        for kv in existing_versions:
+            if kv.status == "ACTIVE":
+                if revoke_previous or grace_hours <= 0:
+                    kv.status = "REVOKED"
+                    kv.expires_at = now
+                else:
+                    kv.status = "ROTATING_GRACE"
+                    kv.expires_at = now + timedelta(hours=grace_hours)
+
+        new_priv, new_pub = generate_ed25519_keypair()
+        encrypted_priv = EnvelopeKmsService.encrypt_private_key(
+            new_priv, aad=_kms_aad(organization_id, agent.id, next_version)
+        )
+        new_kv = AgentKeyVersion(
+            agent_id=agent.id,
+            organization_id=organization_id,
+            version=next_version,
+            public_key_pem=new_pub,
+            encrypted_private_key_b64=encrypted_priv,
+            status="ACTIVE",
+        )
+        db.add(new_kv)
+        agent.public_key_pem = new_pub
+        db.commit()
+        db.refresh(new_kv)
+
+        return {
+            "agent_id": agent.id,
+            "new_version": new_kv.version,
+            "status": new_kv.status,
+            "previous_mode": "REVOKED" if revoke_previous else f"ROTATING_GRACE ({grace_hours}h)",
+            "public_key_pem": new_kv.public_key_pem,
+            "kms_algorithm": "AES-256-GCM+HKDF-SHA256",
+        }
+
+    @classmethod
+    def revoke_key_version(cls, db: Session, organization_id: str, agent_id: str, version: int) -> AgentKeyVersion:
+        cls.get_agent(db, organization_id, agent_id)
+        kv = (
+            db.query(AgentKeyVersion)
+            .filter(
+                AgentKeyVersion.organization_id == organization_id,
+                AgentKeyVersion.agent_id == agent_id,
+                AgentKeyVersion.version == version,
+            )
+            .first()
+        )
+        if not kv:
+            raise ResourceNotFoundError(f"Key version v{version} not found for agent {agent_id}")
+        kv.status = "REVOKED"
+        kv.expires_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(kv)
+        return kv
 
     @classmethod
     def revoke_agent(
@@ -117,7 +266,6 @@ class IdentityService:
         agent = cls.get_agent(db, organization_id, agent_id)
         agent.status = "REVOKED"
 
-        # Revoke all active capabilities held or issued by this agent
         caps = (
             db.query(Capability)
             .filter(
@@ -128,6 +276,13 @@ class IdentityService:
         )
         for cap in caps:
             cap.is_revoked = True
+
+        for kv in (
+            db.query(AgentKeyVersion)
+            .filter(AgentKeyVersion.organization_id == organization_id, AgentKeyVersion.agent_id == agent_id)
+            .all()
+        ):
+            kv.status = "REVOKED"
 
         alert = SecurityAlert(
             organization_id=organization_id,
