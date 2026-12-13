@@ -1,13 +1,15 @@
 """Authentication, registration, JWT login, and local demo workspace bootstrap endpoints."""
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import AegisMeshError
+from app.core.authz import CurrentActor, get_current_actor, require_role
+from app.core.exceptions import AegisMeshError, TenantIsolationError
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database.models import Membership, Organization, User
 from app.database.session import get_db
+from app.organizations.api_keys import ApiKeyService
 from app.organizations.service import OrganizationService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -118,4 +120,80 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict:
         "user": {"id": user.id, "email": user.email, "full_name": user.full_name, "role": membership.role},
         "access_token": token,
         "token_type": "bearer",
+    }
+
+
+@router.get("/me")
+def get_me(actor: CurrentActor = Depends(get_current_actor)) -> dict:
+    return {
+        "user_id": actor.user_id,
+        "email": actor.email,
+        "organization_id": actor.organization_id,
+        "role": actor.role,
+        "auth_type": actor.auth_type,
+        "scopes": actor.scopes,
+    }
+
+
+class CreateApiKeyRequest(BaseModel):
+    organization_id: str
+    name: str
+    scopes: list[str] = Field(default_factory=lambda: ["authorize:eval", "rag:query", "mcp:rpc"])
+    ttl_days: int | None = None
+
+
+@router.post("/api-keys")
+def create_api_key(
+    body: CreateApiKeyRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict:
+    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
+        raise TenantIsolationError("Cross-tenant API key creation denied")
+    row, raw_key = ApiKeyService.create_api_key(
+        db=db,
+        organization_id=body.organization_id,
+        created_by_user_id=actor.user_id if actor.user_id != "system-local" else db.query(User).first().id,
+        name=body.name,
+        scopes=body.scopes,
+        ttl_days=body.ttl_days,
+    )
+    return {
+        "id": row.id,
+        "organization_id": row.organization_id,
+        "name": row.name,
+        "key_prefix": row.key_prefix,
+        "raw_key": raw_key,
+        "scopes": row.scopes,
+        "is_active": row.is_active,
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+        "created_at": row.created_at.isoformat(),
+    }
+
+
+@router.get("/api-keys")
+def list_api_keys(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    if (actor.authenticated_via_jwt or actor.auth_type == "api_key") and actor.organization_id != organization_id:
+        raise TenantIsolationError("Cross-tenant API key listing denied")
+    return ApiKeyService.list_api_keys(db, organization_id)
+
+
+@router.post("/api-keys/{key_id}/revoke")
+def revoke_api_key(
+    key_id: str,
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict:
+    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
+        raise TenantIsolationError("Cross-tenant API key revocation denied")
+    row = ApiKeyService.revoke_api_key(db, organization_id, key_id)
+    return {
+        "id": row.id,
+        "key_prefix": row.key_prefix,
+        "is_active": row.is_active,
     }

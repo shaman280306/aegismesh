@@ -13,9 +13,11 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[4])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from app.core.authz import CurrentActor, require_scope
 from app.core.exceptions import ResourceNotFoundError, TenantIsolationError
 from app.database.models import Experiment, ExperimentResult
 from app.database.session import get_db
+from simulator.adapters.external_benchmarks import run_external_benchmark_suite
 from simulator.runner.benchmark_runner import (
     export_experiments_csv,
     export_experiments_latex,
@@ -65,7 +67,11 @@ def _serialize_experiment(exp: Experiment, results: list[ExperimentResult]) -> d
 
 
 @router.post("")
-def launch_benchmark(body: RunBenchmarkRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def launch_benchmark(
+    body: RunBenchmarkRequest,
+    _actor: CurrentActor = Depends(require_scope("experiments:run")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
     inc_ablations = body.include_ablations if body.include_ablations is not None else (body.repeats is None)
     runs = run_benchmark_experiment(
         db=db,
@@ -79,6 +85,27 @@ def launch_benchmark(body: RunBenchmarkRequest, db: Session = Depends(get_db)) -
         name_prefix=body.name_prefix,
     )
     return {"runs": runs}
+
+
+class RunExternalSuiteRequest(BaseModel):
+    organization_id: str
+    owner_user_id: str
+    defense_modes: list[str] | None = None
+
+
+@router.post("/run-external-suite")
+def run_external_suite(
+    body: RunExternalSuiteRequest,
+    _actor: CurrentActor = Depends(require_scope("experiments:run")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    runs = run_external_benchmark_suite(
+        db=db,
+        organization_id=body.organization_id,
+        owner_user_id=body.owner_user_id,
+        defense_modes=body.defense_modes,
+    )
+    return {"corpus": "agentdojo_injecagent_sample.json", "runs": runs}
 
 
 @router.post("/simulate-scenario")

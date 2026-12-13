@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, ShieldOff } from "lucide-react";
+import { Plus, ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { api } from "@/lib/api";
 import type { AgentItem } from "@/lib/types";
@@ -55,6 +55,18 @@ export default function AgentsPage() {
   async function handleRevoke(agentId: string) {
     if (!workspace) return;
     await api.revokeAgent(agentId, workspace.organization.id, "Operator initiated containment revocation");
+    await loadAgents();
+  }
+
+  async function handleQuarantine(agentId: string) {
+    if (!workspace) return;
+    await api.quarantineAgent(agentId, workspace.organization.id, "Operator initiated quarantine");
+    await loadAgents();
+  }
+
+  async function handleRestore(agentId: string) {
+    if (!workspace) return;
+    await api.restoreAgent(agentId, workspace.organization.id);
     await loadAgents();
   }
 
@@ -156,14 +168,32 @@ export default function AgentsPage() {
                   <td className="px-4 py-3">
                     <StatusBadge label={a.status} />
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right space-x-2">
                     {a.status === "ACTIVE" && (
+                      <>
+                        <button
+                          onClick={() => void handleQuarantine(a.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amberGold/40 bg-amberGold/10 text-amberGold text-[11px] hover:bg-amberGold/20"
+                        >
+                          <ShieldAlert className="h-3 w-3" />
+                          <span>Quarantine</span>
+                        </button>
+                        <button
+                          onClick={() => void handleRevoke(a.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-crimsonBlocked/40 bg-crimsonBlocked/10 text-crimsonBlocked text-[11px] hover:bg-crimsonBlocked/20"
+                        >
+                          <ShieldOff className="h-3 w-3" />
+                          <span>Revoke</span>
+                        </button>
+                      </>
+                    )}
+                    {a.status === "QUARANTINED" && (
                       <button
-                        onClick={() => void handleRevoke(a.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-crimsonBlocked/40 bg-crimsonBlocked/10 text-crimsonBlocked text-[11px] hover:bg-crimsonBlocked/20"
+                        onClick={() => void handleRestore(a.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emeraldVerified/40 bg-emeraldVerified/10 text-emeraldVerified text-[11px] hover:bg-emeraldVerified/20"
                       >
-                        <ShieldOff className="h-3 w-3" />
-                        <span>Revoke</span>
+                        <ShieldCheck className="h-3 w-3" />
+                        <span>Restore</span>
                       </button>
                     )}
                   </td>

@@ -11,7 +11,11 @@ interface WorkspaceContextValue {
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  setSession: (session: WorkspaceBootstrap) => void;
+  logout: () => void;
 }
+
+const STORAGE_KEY = "aegismesh_v4_session";
 
 const WorkspaceContext = createContext<WorkspaceContextValue>({
   workspace: null,
@@ -20,6 +24,8 @@ const WorkspaceContext = createContext<WorkspaceContextValue>({
   loading: true,
   error: null,
   refresh: async () => {},
+  setSession: () => {},
+  logout: () => {},
 });
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
@@ -29,16 +35,57 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const setSession = useCallback((session: WorkspaceBootstrap) => {
+    setApiAuthToken(session.access_token);
+    setWorkspace(session);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    setApiAuthToken(null);
+    setWorkspace(null);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [boot, h] = await Promise.all([api.bootstrap(), api.health()]);
-      setApiAuthToken(boot.access_token);
-      setWorkspace(boot);
+      let activeSession: WorkspaceBootstrap | null = null;
+      if (typeof window !== "undefined") {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          try {
+            activeSession = JSON.parse(raw) as WorkspaceBootstrap;
+            setApiAuthToken(activeSession.access_token);
+          } catch {
+            window.localStorage.removeItem(STORAGE_KEY);
+          }
+        }
+      }
+
+      const h = await api.health();
       setHealth(h);
+
+      if (!activeSession) {
+        activeSession = await api.bootstrap();
+        setSession(activeSession);
+      } else {
+        try {
+          await api.getMe();
+          setWorkspace(activeSession);
+        } catch {
+          activeSession = await api.bootstrap();
+          setSession(activeSession);
+        }
+      }
+
       try {
-        const pending = await api.listApprovals(boot.organization.id, "PENDING");
+        const pending = await api.listApprovals(activeSession.organization.id, "PENDING");
         setPendingApprovalsCount(pending.length);
       } catch {
         setPendingApprovalsCount(0);
@@ -48,7 +95,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setSession]);
 
   useEffect(() => {
     void refresh();
@@ -56,7 +103,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <WorkspaceContext.Provider
-      value={{ workspace, health, pendingApprovalsCount, loading, error, refresh }}
+      value={{ workspace, health, pendingApprovalsCount, loading, error, refresh, setSession, logout }}
     >
       {children}
     </WorkspaceContext.Provider>

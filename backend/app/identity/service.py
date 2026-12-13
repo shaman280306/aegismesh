@@ -140,3 +140,40 @@ class IdentityService:
         db.commit()
         db.refresh(agent)
         return agent
+
+    @classmethod
+    def quarantine_agent(
+        cls,
+        db: Session,
+        organization_id: str,
+        agent_id: str,
+        reason: str = "SOC operator quarantine containment",
+    ) -> Agent:
+        agent = cls.get_agent(db, organization_id, agent_id)
+        agent.status = "QUARANTINED"
+        alert = SecurityAlert(
+            organization_id=organization_id,
+            severity="HIGH",
+            classification="ANOMALOUS_BEHAVIOR",
+            description=f"Agent '{agent.name}' ({agent.identity_uri}) quarantined: {reason}",
+            status="CONTAINED",
+        )
+        db.add(alert)
+        db.commit()
+        db.refresh(agent)
+        return agent
+
+    @classmethod
+    def restore_agent(
+        cls,
+        db: Session,
+        organization_id: str,
+        agent_id: str,
+    ) -> Agent:
+        agent = cls.get_agent(db, organization_id, agent_id)
+        if agent.status == "REVOKED":
+            raise AegisMeshError("Permanently revoked agents cannot be restored; re-register a new keypair", code="AGENT_REVOKED", status_code=400)
+        agent.status = "ACTIVE"
+        db.commit()
+        db.refresh(agent)
+        return agent

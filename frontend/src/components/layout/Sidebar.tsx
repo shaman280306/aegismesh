@@ -7,11 +7,13 @@ import {
   Activity,
   Bot,
   CheckSquare,
+  DatabaseZap,
   FileBarChart,
   FlaskConical,
   GitBranch,
   KeyRound,
   LayoutDashboard,
+  Lock,
   Network,
   PlugZap,
   ScrollText,
@@ -20,6 +22,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Waypoints,
 } from "lucide-react";
 
 const NAV_GROUPS = [
@@ -27,16 +30,23 @@ const NAV_GROUPS = [
     title: "Control Plane",
     items: [
       { href: "/", label: "Mission Overview", icon: Shield },
-      { href: "/dashboard", label: "Security Command", icon: LayoutDashboard },
+      { href: "/dashboard", label: "SOC Command", icon: LayoutDashboard },
       { href: "/lab", label: "Attack Simulation Lab", icon: FlaskConical },
       { href: "/provenance", label: "DEAG Trust Graph", icon: Network },
+    ],
+  },
+  {
+    title: "Zero-Trust Gateways",
+    items: [
       { href: "/mcp", label: "MCP Gateway", icon: PlugZap },
+      { href: "/knowledge", label: "Secure RAG Firewall", icon: DatabaseZap },
+      { href: "/mesh", label: "A2A & Memory Mesh", icon: Waypoints },
+      { href: "/approvals", label: "Approval Queue", icon: CheckSquare },
     ],
   },
   {
     title: "Identity & Policy",
     items: [
-      { href: "/approvals", label: "Approval Queue", icon: CheckSquare },
       { href: "/agents", label: "Agent Inventory", icon: Bot },
       { href: "/delegations", label: "Delegation Chains", icon: GitBranch },
       { href: "/policies", label: "Policy Engine", icon: KeyRound },
@@ -45,12 +55,13 @@ const NAV_GROUPS = [
     ],
   },
   {
-    title: "Research & Telemetry",
+    title: "Research & Admin",
     items: [
       { href: "/experiments", label: "Benchmark Matrix", icon: Activity },
       { href: "/analytics", label: "ML Anomaly Detection", icon: Sparkles },
       { href: "/reports", label: "Research Reports", icon: FileBarChart },
-      { href: "/settings", label: "Tenant & Integrity", icon: Settings },
+      { href: "/settings", label: "API Keys & Integrity", icon: Settings },
+      { href: "/login", label: "Auth Portal", icon: Lock },
     ],
   },
 ];
@@ -66,17 +77,17 @@ export function Sidebar() {
         </div>
         <div>
           <div className="text-sm font-semibold tracking-tight text-steelPlatinum">AegisMesh</div>
-          <div className="text-[11px] font-mono text-amberGold">V2 DEAG CONTROL PLANE</div>
+          <div className="text-[11px] font-mono text-amberGold">V4 ZERO-TRUST MESH</div>
         </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
+      <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             <div className="px-2.5 mb-2 text-[10px] font-mono font-semibold uppercase tracking-wider text-steelMuted">
               {group.title}
             </div>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const active =
                   item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -85,13 +96,13 @@ export function Sidebar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors ${
+                    className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
                       active
                         ? "bg-amberGold/10 text-amberGold border border-amberGold/30"
                         : "text-steelMuted hover:text-steelPlatinum hover:bg-slateElevated border border-transparent"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span>{item.label}</span>
                   </Link>
                 );

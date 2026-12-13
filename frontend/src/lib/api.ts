@@ -1,4 +1,6 @@
 import type {
+  A2AAgentCard,
+  A2AMessageItem,
   AgentItem,
   AnalyticsReport,
   ApprovalRequestItem,
@@ -10,9 +12,14 @@ import type {
   EffectItem,
   ExperimentItem,
   HealthStatus,
+  KnowledgeDocumentItem,
   McpToolManifestItem,
+  OwaspPostureItem,
   PolicyItem,
+  RagQueryResult,
   SecurityAlertItem,
+  ServiceApiKeyItem,
+  SharedMemoryItem,
   TaskItem,
   WorkspaceBootstrap,
 } from "./types";
@@ -54,6 +61,24 @@ export const api = {
   bootstrap: () => apiFetch<WorkspaceBootstrap>("/auth/demo-session", { method: "POST", body: JSON.stringify({}) }),
   login: (email: string, password: string) =>
     apiFetch<WorkspaceBootstrap>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  registerUser: (payload: {
+    email: string;
+    full_name: string;
+    password: string;
+    org_name?: string;
+    org_slug?: string;
+    organization_id?: string;
+    role: string;
+  }) => apiFetch<WorkspaceBootstrap>("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
+  getMe: () => apiFetch<Record<string, unknown>>("/auth/me"),
+  createApiKey: (payload: { organization_id: string; name: string; scopes: string[]; ttl_days?: number }) =>
+    apiFetch<ServiceApiKeyItem>("/auth/api-keys", { method: "POST", body: JSON.stringify(payload) }),
+  listApiKeys: (orgId: string) =>
+    apiFetch<ServiceApiKeyItem[]>(`/auth/api-keys?organization_id=${encodeURIComponent(orgId)}`),
+  revokeApiKey: (keyId: string, orgId: string) =>
+    apiFetch<Record<string, unknown>>(`/auth/api-keys/${keyId}/revoke?organization_id=${encodeURIComponent(orgId)}`, {
+      method: "POST",
+    }),
 
   listAgents: (orgId: string) => apiFetch<AgentItem[]>(`/agents?organization_id=${encodeURIComponent(orgId)}`),
   getAgent: (orgId: string, agentId: string) =>
@@ -70,6 +95,15 @@ export const api = {
     apiFetch<AgentItem>(`/agents/${agentId}/revoke`, {
       method: "POST",
       body: JSON.stringify({ organization_id: orgId, reason }),
+    }),
+  quarantineAgent: (agentId: string, orgId: string, reason: string) =>
+    apiFetch<AgentItem>(`/agents/${agentId}/quarantine`, {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId, reason }),
+    }),
+  restoreAgent: (agentId: string, orgId: string) =>
+    apiFetch<AgentItem>(`/agents/${agentId}/restore?organization_id=${encodeURIComponent(orgId)}`, {
+      method: "POST",
     }),
 
   listTasks: (orgId: string) => apiFetch<TaskItem[]>(`/tasks?organization_id=${encodeURIComponent(orgId)}`),
@@ -212,4 +246,60 @@ export const api = {
     }),
   getAnomalies: (orgId: string) =>
     apiFetch<AnalyticsReport>(`/analytics/anomalies?organization_id=${encodeURIComponent(orgId)}`),
+
+  // V4 Secure RAG Provenance Firewall
+  listRagDocuments: (orgId: string) =>
+    apiFetch<KnowledgeDocumentItem[]>(`/rag/documents?organization_id=${encodeURIComponent(orgId)}`),
+  bootstrapRagCorpus: (orgId: string) =>
+    apiFetch<KnowledgeDocumentItem[]>("/rag/documents/bootstrap", {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId }),
+    }),
+  ingestRagDocument: (payload: {
+    organization_id: string;
+    title: string;
+    source_uri: string;
+    content: string;
+    trust_tier: string;
+  }) => apiFetch<KnowledgeDocumentItem>("/rag/documents", { method: "POST", body: JSON.stringify(payload) }),
+  quarantineRagDocument: (docId: string, orgId: string) =>
+    apiFetch<Record<string, unknown>>(
+      `/rag/documents/${docId}/quarantine?organization_id=${encodeURIComponent(orgId)}`,
+      { method: "POST" }
+    ),
+  queryRag: (payload: {
+    organization_id: string;
+    query: string;
+    top_k?: number;
+    task_id?: string;
+    agent_id?: string;
+    include_quarantined?: boolean;
+  }) => apiFetch<RagQueryResult>("/rag/query", { method: "POST", body: JSON.stringify(payload) }),
+
+  // V4 A2A Mutual-Auth & Shared Memory Guard
+  listA2ACards: (orgId: string) =>
+    apiFetch<A2AAgentCard[]>(`/a2a/cards?organization_id=${encodeURIComponent(orgId)}`),
+  listA2AMessages: (orgId: string, taskId?: string) => {
+    const q = taskId ? `&task_id=${encodeURIComponent(taskId)}` : "";
+    return apiFetch<A2AMessageItem[]>(`/a2a/messages?organization_id=${encodeURIComponent(orgId)}${q}`);
+  },
+  sendA2AMessage: (payload: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>("/a2a/send", { method: "POST", body: JSON.stringify(payload) }),
+  listSharedMemory: (orgId: string, taskId?: string) => {
+    const q = taskId ? `&task_id=${encodeURIComponent(taskId)}` : "";
+    return apiFetch<SharedMemoryItem[]>(`/a2a/memory?organization_id=${encodeURIComponent(orgId)}${q}`);
+  },
+  writeSharedMemory: (payload: Record<string, unknown>) =>
+    apiFetch<SharedMemoryItem>("/a2a/memory", { method: "POST", body: JSON.stringify(payload) }),
+
+  // V4 OWASP Posture & External Benchmark Suite
+  getOwaspPosture: (orgId: string) =>
+    apiFetch<{ organization_id: string; matrix: OwaspPostureItem[] }>(
+      `/stream/posture?organization_id=${encodeURIComponent(orgId)}`
+    ),
+  runExternalSuite: (orgId: string, userId: string) =>
+    apiFetch<{ corpus: string; runs: Array<Record<string, unknown>> }>("/experiments/run-external-suite", {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId, owner_user_id: userId }),
+    }),
 };

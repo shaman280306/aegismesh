@@ -306,6 +306,92 @@ class ApprovalRequest(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ServiceApiKey(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Scoped service API keys (stores only SHA-256 hash + 8-char prefix)."""
+
+    __tablename__ = "service_api_keys"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_by_user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    key_prefix: Mapped[str] = mapped_column(String(24), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    scopes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class KnowledgeDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Provenance-tagged RAG knowledge document."""
+
+    __tablename__ = "knowledge_documents"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_uri: Mapped[str] = mapped_column(String(512), nullable=False)
+    trust_tier: Mapped[str] = mapped_column(String(32), default="VERIFIED_INTERNAL", nullable=False, index=True)
+    content_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class KnowledgeChunk(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Indexed knowledge chunk carrying source provenance & SHA-256 hash."""
+
+    __tablename__ = "knowledge_chunks"
+
+    document_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    trust_tier: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+
+
+class A2AMessage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Ed25519 mutually authenticated Agent-to-Agent message envelope."""
+
+    __tablename__ = "a2a_messages"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=False, index=True)
+    sender_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    recipient_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    seq_num: Mapped[int] = mapped_column(Integer, nullable=False)
+    message_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    payload_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    signature_b64: Mapped[str] = mapped_column(Text, nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+
+
+class SharedMemoryEntry(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Protected shared workflow memory log defending against OWASP ASI05 Memory Poisoning."""
+
+    __tablename__ = "shared_memory_entries"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id"), nullable=False, index=True)
+    writer_agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    memory_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    memory_value: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    provenance_tier: Mapped[str] = mapped_column(String(64), nullable=False)
+    write_decision: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 

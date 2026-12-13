@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role
+from app.core.authz import CurrentActor, require_role, require_scope
 from app.database.session import get_db
 from app.mcp.service import McpSecurityService
 
@@ -86,6 +86,7 @@ async def mcp_jsonrpc_interceptor(
     x_aegis_agent_id: str | None = Header(default=None),
     x_aegis_task_id: str | None = Header(default=None),
     x_aegis_capability_token: str | None = Header(default=None),
+    _actor: CurrentActor = Depends(require_scope("mcp:rpc")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     body = await request.json()

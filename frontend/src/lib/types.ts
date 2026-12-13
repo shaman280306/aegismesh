@@ -244,6 +244,104 @@ export interface ApprovalRequestItem {
   resolved_at: string | null;
 }
 
+export interface ServiceApiKeyItem {
+  id: string;
+  organization_id: string;
+  name: string;
+  key_prefix: string;
+  raw_key?: string;
+  scopes: string[];
+  is_active: boolean;
+  expires_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface KnowledgeDocumentItem {
+  id: string;
+  organization_id: string;
+  title: string;
+  source_uri: string;
+  trust_tier: "VERIFIED_INTERNAL" | "EXTERNAL_UNVERIFIED" | "POISON_QUARANTINED";
+  content_hash: string;
+  chunk_count: number;
+  created_at: string;
+}
+
+export interface RagQueryResult {
+  query: string;
+  results: Array<{
+    chunk_id: string;
+    document_id: string;
+    title: string;
+    source_uri: string;
+    trust_tier: string;
+    chunk_hash: string;
+    similarity: number;
+    content: string;
+  }>;
+  effective_trust_tier: string;
+  emitted_integrity_label: string | null;
+  provenance_event_id: string | null;
+}
+
+export interface A2AAgentCard {
+  agent_id: string;
+  name: string;
+  role_type: string;
+  identity_uri: string;
+  status: string;
+  key_algorithm: string;
+  public_key_fingerprint: string;
+  supported_message_types: string[];
+  mutual_auth_required: boolean;
+}
+
+export interface A2AMessageItem {
+  id: string;
+  task_id: string;
+  sender_agent_id: string;
+  recipient_agent_id: string;
+  sender_name?: string;
+  recipient_name?: string;
+  seq_num: number;
+  message_type: string;
+  payload_json: Record<string, unknown>;
+  payload_hash: string;
+  signature_b64: string;
+  verification_status: string;
+  created_at: string;
+}
+
+export interface SharedMemoryItem {
+  id: string;
+  task_id: string;
+  writer_agent_id: string;
+  writer_name?: string;
+  memory_key: string;
+  memory_value: Record<string, unknown>;
+  provenance_tier: string;
+  write_decision: string;
+  record_hash: string;
+  created_at: string;
+}
+
+export interface OwaspPostureItem {
+  code: string;
+  title: string;
+  control: string;
+  incidents_contained: number;
+  status: string;
+}
+
+export interface SseTelemetryEvent {
+  id: string;
+  kind: string;
+  status: string;
+  summary: string;
+  timestamp: string;
+}
+
 export interface AnalyticsReport {
   status: string;
   message?: string;
