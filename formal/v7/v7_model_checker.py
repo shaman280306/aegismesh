@@ -125,6 +125,161 @@ def check_compositional_monitor_model(
     )
 
 
+def check_merkle_transparency_model(
+    *,
+    max_leaves: int = 3,
+    max_states: int = 2500,
+    fault_mode: str | None = None,
+) -> ModelCheckOutcome:
+    """Bounded BFS verification of formal/v7/MerkleTransparency.tla.
+
+    State tuple:
+      (log_leaves_tuple, witnessed_size, witnessed_root_tuple, rejected_frozenset, rollback_flag, last_event)
+    """
+    init_state = ((), 0, (), frozenset(), False, None)
+
+    def inv_witness_monotonic_prefix(s):
+        _, w_sz, w_root, _, _, _ = s
+        return w_sz == len(w_root)
+
+    def inv_no_silent_split_view(s):
+        _, w_sz, w_root, rejected, _, last_ev = s
+        if last_ev and last_ev[0] == "EQUIVOCATE":
+            _, cand_sz, cand_root, sig_ok = last_ev
+            if sig_ok and cand_sz == w_sz and cand_root != w_root:
+                return "SPLIT_VIEW" in rejected
+        return True
+
+    def inv_rollback_detected(s):
+        _, w_sz, _, rejected, _, last_ev = s
+        if last_ev and last_ev[0] == "CHECKPOINT":
+            _, sz, _, sig_ok, prev_w_sz = last_ev
+            if sig_ok and sz < prev_w_sz:
+                return ("ROLLBACK" in rejected) and (w_sz == prev_w_sz)
+        return True
+
+    def inv_bad_sig_rejected(s):
+        _, _, _, rejected, _, last_ev = s
+        if last_ev and last_ev[0] == "CHECKPOINT":
+            _, _, _, sig_ok, _ = last_ev
+            if not sig_ok:
+                return "BAD_SIG" in rejected
+        return True
+
+    def successors(s):
+        leaves, w_sz, w_root, rejected, rolled_back, _ = s
+        out = []
+
+        # Action 1: AppendLeaf
+        if len(leaves) < max_leaves and not rolled_back:
+            for tag in ("L1", "L2"):
+                out.append((
+                    f"Append({tag})",
+                    (leaves + (tag,), w_sz, w_root, rejected, rolled_back, ("APPEND", tag)),
+                ))
+
+        # Action 2: PublishCheckpoint (valid or forged signature)
+        if len(leaves) > 0:
+            sz = len(leaves)
+            rt = leaves
+            for sig_ok in (True, False):
+                if not sig_ok:
+                    rej = rejected if fault_mode == "accept_bad_sig" else (rejected | {"BAD_SIG"})
+                    out.append((
+                        "Checkpoint(bad_sig)",
+                        (leaves, w_sz, w_root, rej, rolled_back, ("CHECKPOINT", sz, rt, False, w_sz)),
+                    ))
+                elif sz < w_sz:
+                    if fault_mode == "allow_rollback":
+                        out.append((
+                            "Checkpoint(rollback_ignored)",
+                            (leaves, sz, rt, rejected, rolled_back, ("CHECKPOINT", sz, rt, True, w_sz)),
+                        ))
+                    else:
+                        out.append((
+                            "Checkpoint(rollback_blocked)",
+                            (leaves, w_sz, w_root, rejected | {"ROLLBACK"}, rolled_back, ("CHECKPOINT", sz, rt, True, w_sz)),
+                        ))
+                elif sz == w_sz and rt != w_root:
+                    rej = rejected if fault_mode == "ignore_split_view" else (rejected | {"SPLIT_VIEW"})
+                    out.append((
+                        "Checkpoint(split_view)",
+                        (leaves, w_sz, w_root, rej, rolled_back, ("CHECKPOINT", sz, rt, True, w_sz)),
+                    ))
+                elif w_sz > 0 and sz > w_sz and rt[:w_sz] != w_root:
+                    rej = rejected if fault_mode == "ignore_split_view" else (rejected | {"SPLIT_VIEW"})
+                    out.append((
+                        "Checkpoint(prefix_mismatch)",
+                        (leaves, w_sz, w_root, rej, rolled_back, ("CHECKPOINT", sz, rt, True, w_sz)),
+                    ))
+                else:
+                    out.append((
+                        f"Checkpoint(sz={sz})",
+                        (leaves, sz, rt, rejected, rolled_back, ("CHECKPOINT", sz, rt, True, w_sz)),
+                    ))
+
+        # Action 3: AdversaryRollbackDB (delete latest leaf from primary store)
+        if len(leaves) > 1 and not rolled_back:
+            out.append((
+                "AdversaryRollbackDB",
+                (leaves[:-1], w_sz, w_root, rejected, True, ("DB_ROLLBACK", len(leaves) - 1)),
+            ))
+
+        # Action 4: AdversaryEquivocate at witnessed size
+        if w_sz > 0:
+            fake_root = ("ALT",) + w_root[1:]
+            if fake_root != w_root:
+                rej = rejected if fault_mode == "ignore_split_view" else (rejected | {"SPLIT_VIEW"})
+                out.append((
+                    "AdversaryEquivocate",
+                    (leaves, w_sz, w_root, rej, rolled_back, ("EQUIVOCATE", w_sz, fake_root, True)),
+                ))
+
+        return out
+
+    return _run_bfs(
+        model_id="v7_merkle_transparency",
+        tla_spec_path="formal/v7/MerkleTransparency.tla",
+        init_state=init_state,
+        invariants=[
+            ("Inv_WitnessMonotonicPrefix", inv_witness_monotonic_prefix),
+            ("Inv_NoSilentSplitViewAccepted", inv_no_silent_split_view),
+            ("Inv_RollbackAlwaysDetected", inv_rollback_detected),
+            ("Inv_BadSignatureRejected", inv_bad_sig_rejected),
+        ],
+        successors_fn=successors,
+        max_states=max_states,
+    )
+
+
+def run_v7_merkle_formal_check() -> dict[str, Any]:
+    clean = check_merkle_transparency_model()
+    fault_modes = ["allow_rollback", "ignore_split_view", "accept_bad_sig"]
+    fault_results = []
+    for fm in fault_modes:
+        fr = check_merkle_transparency_model(fault_mode=fm)
+        fault_results.append({
+            "fault_mode": fm,
+            "status": fr.status,
+            "violated_invariant": fr.violated_invariant,
+            "counterexample_trace": fr.counterexample_trace,
+        })
+    return {
+        "model_id": clean.model_id,
+        "tla_spec_path": clean.tla_spec_path,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "status": clean.status,
+        "distinct_states": clean.distinct_states,
+        "transitions_explored": clean.transitions_explored,
+        "max_depth": clean.max_depth,
+        "max_states_bound": clean.max_states_bound,
+        "elapsed_ms": clean.elapsed_ms,
+        "peak_memory_kb": clean.peak_memory_kb,
+        "invariants_checked": clean.invariants_checked,
+        "fault_injection_counterexamples": fault_results,
+    }
+
+
 def run_v7_compositional_formal_check() -> dict[str, Any]:
     clean = check_compositional_monitor_model()
     fault_modes = ["ignore_staged_taint", "ignore_budget", "ignore_quarantine", "ignore_pause"]
@@ -155,12 +310,24 @@ def run_v7_compositional_formal_check() -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    report = run_v7_compositional_formal_check()
-    out_path = _REPO_ROOT / "formal" / "v7" / "compositional_verification_results.json"
-    out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    comp_report = run_v7_compositional_formal_check()
+    (_REPO_ROOT / "formal" / "v7" / "compositional_verification_results.json").write_text(
+        json.dumps(comp_report, indent=2), encoding="utf-8"
+    )
+    merkle_report = run_v7_merkle_formal_check()
+    (_REPO_ROOT / "formal" / "v7" / "merkle_verification_results.json").write_text(
+        json.dumps(merkle_report, indent=2), encoding="utf-8"
+    )
     print(json.dumps({
-        "status": report["status"],
-        "distinct_states": report["distinct_states"],
-        "transitions_explored": report["transitions_explored"],
-        "faults_caught": [(f["fault_mode"], f["violated_invariant"]) for f in report["fault_injection_counterexamples"]],
+        "compositional": {
+            "status": comp_report["status"],
+            "distinct_states": comp_report["distinct_states"],
+            "faults_caught": [(f["fault_mode"], f["violated_invariant"]) for f in comp_report["fault_injection_counterexamples"]],
+        },
+        "merkle_transparency": {
+            "status": merkle_report["status"],
+            "distinct_states": merkle_report["distinct_states"],
+            "transitions_explored": merkle_report["transitions_explored"],
+            "faults_caught": [(f["fault_mode"], f["violated_invariant"]) for f in merkle_report["fault_injection_counterexamples"]],
+        },
     }, indent=2))

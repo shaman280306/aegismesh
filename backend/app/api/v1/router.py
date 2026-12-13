@@ -28,6 +28,7 @@ from app.api.v1 import (
     rag,
     stream,
     tasks,
+    transparency,
 )
 
 api_router = APIRouter()
@@ -56,3 +57,4 @@ api_router.include_router(experiments.router)
 api_router.include_router(analytics.router)
 api_router.include_router(assurance.router)
 api_router.include_router(compositional.router)
+api_router.include_router(transparency.router)

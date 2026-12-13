@@ -4,6 +4,7 @@
 *.pem
 *.key
 backend/runtime_keys/
+backend/.transparency_keys/
 runtime_storage/
 
 # Python

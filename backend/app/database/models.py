@@ -525,6 +525,65 @@ class BudgetConsumptionRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     reason_code: Mapped[str] = mapped_column(String(128), nullable=False)
 
 
+class MerkleLogEntry(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 3: RFC 6962-inspired domain-separated Merkle transparency leaf entry."""
+
+    __tablename__ = "merkle_log_entries"
+    __table_args__ = (UniqueConstraint("organization_id", "log_id", "leaf_index", name="uq_merkle_org_log_idx"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    log_id: Mapped[str] = mapped_column(String(128), default="aegismesh-audit-log", nullable=False, index=True)
+    leaf_index: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    source_table: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    canonical_payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    leaf_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class TransparencyCheckpoint(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 3: Ed25519 Signed Tree Head (STH) checkpoint using dedicated log signing identity."""
+
+    __tablename__ = "transparency_checkpoints"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    log_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    tree_size: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    root_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    checkpoint_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    previous_checkpoint_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    previous_root_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    signing_key_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    public_key_pem: Mapped[str] = mapped_column(Text, nullable=False)
+    signature_algorithm: Mapped[str] = mapped_column(String(32), default="Ed25519", nullable=False)
+    signature_b64: Mapped[str] = mapped_column(Text, nullable=False)
+    consistency_proof_from_prev: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+
+
+class WitnessRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 4: Witness attestation, rollback, and split-view verification record."""
+
+    __tablename__ = "witness_records"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    checkpoint_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("transparency_checkpoints.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    witness_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    witness_mode: Mapped[str] = mapped_column(String(64), nullable=False)
+    trust_domain_independent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    observed_tree_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    observed_root_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    witness_signature_b64: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 
