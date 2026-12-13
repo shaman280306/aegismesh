@@ -19,7 +19,14 @@ from app.database.models import (
 GENESIS_HASH = "GENESIS_0000000000000000"
 T = TypeVar("T", PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
-_CHAIN_LOCK = threading.Lock()
+_CHAIN_LOCK = threading.RLock()
+_CHAIN_TAIL_CACHE: dict[tuple[int, str, str], str] = {}
+
+
+def clear_chain_tail_cache() -> None:
+    """Clear cached chain tails (called when database engine resets)."""
+    with _CHAIN_LOCK:
+        _CHAIN_TAIL_CACHE.clear()
 
 
 def _extract_canonical_fields(record: Any) -> dict[str, Any]:
@@ -100,30 +107,35 @@ class HashChainService:
             raise AppendOnlyViolationError(f"{model_cls.__name__} is not an append-only ledger table")
 
         organization_id = kwargs["organization_id"]
+        bind_id = id(db.get_bind())
+        cache_key = (bind_id, model_cls.__tablename__, organization_id)
+
         with _CHAIN_LOCK:
             kwargs.setdefault("id", new_uuid())
             kwargs.setdefault("created_at", utc_now())
 
-            # Find the current chain tail for this table + organization
-            rows = (
-                db.query(model_cls)
-                .filter(model_cls.organization_id == organization_id)
-                .all()
-            )
-            if not rows:
-                prev_hash = GENESIS_HASH
-            else:
-                referenced_prevs = {r.prev_hash for r in rows}
-                tails = [r for r in rows if r.record_hash not in referenced_prevs]
-                if tails:
-                    tails.sort(key=lambda r: (r.created_at, r.id))
-                    prev_hash = tails[-1].record_hash
+            prev_hash = _CHAIN_TAIL_CACHE.get(cache_key)
+            if prev_hash is None:
+                rows = (
+                    db.query(model_cls)
+                    .filter(model_cls.organization_id == organization_id)
+                    .all()
+                )
+                if not rows:
+                    prev_hash = GENESIS_HASH
                 else:
-                    rows.sort(key=lambda r: (r.created_at, r.id))
-                    prev_hash = rows[-1].record_hash
+                    referenced_prevs = {r.prev_hash for r in rows}
+                    tails = [r for r in rows if r.record_hash not in referenced_prevs]
+                    if tails:
+                        tails.sort(key=lambda r: (r.created_at, r.id))
+                        prev_hash = tails[-1].record_hash
+                    else:
+                        rows.sort(key=lambda r: (r.created_at, r.id))
+                        prev_hash = rows[-1].record_hash
 
             record = model_cls(**kwargs, prev_hash=prev_hash, record_hash="pending")
             record.record_hash = compute_record_hash(model_cls.__tablename__, prev_hash, record)
+            _CHAIN_TAIL_CACHE[cache_key] = record.record_hash
             db.add(record)
             db.flush()
             return record
@@ -151,7 +163,6 @@ class HashChainService:
         verified_count = 0
 
         for org_id, org_rows in by_org.items():
-            # Verify each record's own cryptographic digest first
             by_prev: dict[str, list[T]] = {}
             for row in org_rows:
                 expected_hash = compute_record_hash(model_cls.__tablename__, row.prev_hash, row)
@@ -166,7 +177,6 @@ class HashChainService:
                     )
                 by_prev.setdefault(row.prev_hash, []).append(row)
 
-            # Walk linear chain from GENESIS_HASH
             visited_ids: set[str] = set()
             cursor_hash = GENESIS_HASH
             while cursor_hash in by_prev:

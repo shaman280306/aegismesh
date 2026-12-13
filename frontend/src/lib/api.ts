@@ -6,11 +6,13 @@ import type {
   ApprovalRequestItem,
   AuditIntegrityReport,
   AuditLedger,
+  ComplianceEvidencePack,
   DeagGraphResponse,
   DecisionItem,
   DelegationPair,
   EffectItem,
   ExperimentItem,
+  ForensicTimelineResponse,
   HealthStatus,
   KnowledgeDocumentItem,
   McpToolManifestItem,
@@ -21,6 +23,8 @@ import type {
   ServiceApiKeyItem,
   SharedMemoryItem,
   TaskItem,
+  TelemetrySummaryResponse,
+  WhatIfReplayResponse,
   WorkspaceBootstrap,
 } from "./types";
 
@@ -105,6 +109,16 @@ export const api = {
     apiFetch<AgentItem>(`/agents/${agentId}/restore?organization_id=${encodeURIComponent(orgId)}`, {
       method: "POST",
     }),
+  rotateAgentKey: (agentId: string, orgId: string, graceHours = 24, revokePrevious = false) =>
+    apiFetch<Record<string, unknown>>(`/agents/${agentId}/rotate-key`, {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId, grace_hours: graceHours, revoke_previous: revokePrevious }),
+    }),
+  revokeKeyVersion: (agentId: string, orgId: string, version: number) =>
+    apiFetch<Record<string, unknown>>(
+      `/agents/${agentId}/keys/${version}/revoke?organization_id=${encodeURIComponent(orgId)}`,
+      { method: "POST" }
+    ),
 
   listTasks: (orgId: string) => apiFetch<TaskItem[]>(`/tasks?organization_id=${encodeURIComponent(orgId)}`),
   createTask: (payload: { organization_id: string; owner_user_id: string; title: string; purpose: string }) =>
@@ -302,4 +316,37 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ organization_id: orgId, owner_user_id: userId }),
     }),
+  runFuzzSuite: (orgId: string, userId: string, seed = 42, casesPerClass = 20) =>
+    apiFetch<Record<string, unknown>>("/experiments/run-fuzz-suite", {
+      method: "POST",
+      body: JSON.stringify({
+        organization_id: orgId,
+        owner_user_id: userId,
+        seed,
+        cases_per_class: casesPerClass,
+      }),
+    }),
+  runLoadTest: (totalOps = 500, burstWorkers = 4) =>
+    apiFetch<Record<string, unknown>>("/experiments/run-load-test", {
+      method: "POST",
+      body: JSON.stringify({ total_ops: totalOps, burst_workers: burstWorkers }),
+    }),
+
+  // V5 Forensics, Telemetry & Compliance
+  getTaskTimeline: (orgId: string, taskId: string) =>
+    apiFetch<ForensicTimelineResponse>(
+      `/forensics/tasks/${taskId}/timeline?organization_id=${encodeURIComponent(orgId)}`
+    ),
+  replayWhatIf: (
+    orgId: string,
+    taskId: string,
+    payload: { candidate_policy_id?: string; candidate_policy_definition?: Record<string, unknown> }
+  ) =>
+    apiFetch<WhatIfReplayResponse>(`/forensics/tasks/${taskId}/replay-what-if`, {
+      method: "POST",
+      body: JSON.stringify({ organization_id: orgId, ...payload }),
+    }),
+  getComplianceEvidencePack: (orgId: string) =>
+    apiFetch<ComplianceEvidencePack>(`/compliance/evidence-pack?organization_id=${encodeURIComponent(orgId)}`),
+  getTelemetrySummary: () => apiFetch<TelemetrySummaryResponse>("/metrics/telemetry"),
 };

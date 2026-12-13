@@ -8,7 +8,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.capabilities.service import normalize_utc, resource_pattern_covers, verify_capability_signature
+from app.capabilities.service import (
+    has_path_traversal,
+    normalize_utc,
+    resource_pattern_covers,
+    verify_capability_signature,
+)
 from app.database.models import Agent, Capability, Delegation, Policy, Task
 from app.delegation.service import DelegationService
 from app.provenance.service import ProvenanceService
@@ -23,6 +28,7 @@ class AuthorizationRequest:
     resource: str
     capability_id: str | None = None
     dry_run: bool = False
+    ignore_consumed_nonce: bool = False
 
 
 @dataclass
@@ -35,6 +41,7 @@ class PolicyEvaluationResult:
     delegation_id: str | None = None
     provenance_summary: dict[str, Any] = field(default_factory=dict)
     latency_ms: float = 0.0
+    stage_latencies_ms: dict[str, float] = field(default_factory=dict)
 
 
 class BasePolicyEvaluator(ABC):
@@ -55,6 +62,7 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
         violated_rules: list[str] = []
         details: list[str] = []
 
+        t_id0 = time.perf_counter()
         task = db.query(Task).filter(Task.id == req.task_id).first()
         agent = db.query(Agent).filter(Agent.id == req.agent_id).first()
 
@@ -65,6 +73,7 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 reason_detail="Task or agent does not exist (fail-closed)",
                 violated_rules=["DENY_UNKNOWN_ENTITY"],
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
+                stage_latencies_ms={"identity_ms": (time.perf_counter() - t_id0) * 1000.0},
             )
 
         if task.organization_id != req.organization_id or agent.organization_id != req.organization_id:
@@ -74,11 +83,15 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 reason_detail="Cross-organization access denied",
                 violated_rules=["DENY_TENANT_ISOLATION"],
                 latency_ms=(time.perf_counter() - t0) * 1000.0,
+                stage_latencies_ms={"identity_ms": (time.perf_counter() - t_id0) * 1000.0},
             )
 
         if agent.status != "ACTIVE":
             violated_rules.append("DENY_AGENT_REVOKED")
             details.append(f"Agent '{agent.name}' status is {agent.status}")
+        identity_ms = (time.perf_counter() - t_id0) * 1000.0
+
+        t_del0 = time.perf_counter()
 
         # Resolve capability for this task and agent
         cap: Capability | None = None
@@ -119,33 +132,42 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 details.append("Associated delegation edge is not ACTIVE")
 
             issuer = db.query(Agent).filter(Agent.id == cap.issuer_agent_id).first()
-            if not issuer or not verify_capability_signature(cap, issuer):
+            if not issuer or not verify_capability_signature(cap, issuer, db=db):
                 violated_rules.append("DENY_SIGNATURE_INVALID")
-                details.append("Ed25519 capability signature verification failed")
+                details.append("Ed25519 capability signature verification failed or key version revoked")
 
             now = datetime.now(timezone.utc)
             if now >= normalize_utc(cap.expires_at):
                 violated_rules.append("DENY_CAPABILITY_EXPIRED")
                 details.append("Capability token has expired")
 
-            if policy_def.get("enforce_nonce_replay_guard", True):
+            if not req.ignore_consumed_nonce and policy_def.get("enforce_nonce_replay_guard", True):
                 if DelegationService.is_nonce_consumed(db, cap.nonce) or cap.uses_count >= cap.max_uses:
                     violated_rules.append("DENY_REPLAY_DETECTED")
                     details.append("Capability nonce already consumed or max_uses exhausted")
 
-            # Action & Resource scope checks
+            # Action & Resource scope checks (with explicit traversal check)
             if req.action not in (cap.allowed_actions or []):
                 violated_rules.append("DENY_ACTION_SCOPE")
                 details.append(f"Action '{req.action}' not in capability actions {cap.allowed_actions}")
 
-            if not any(resource_pattern_covers(pat, req.resource) for pat in (cap.allowed_resources or [])):
+            if has_path_traversal(req.resource):
+                violated_rules.append("DENY_PATH_TRAVERSAL")
+                details.append(f"Directory path traversal sequence blocked in '{req.resource}'")
+            elif not any(resource_pattern_covers(pat, req.resource) for pat in (cap.allowed_resources or [])):
                 violated_rules.append("DENY_RESOURCE_SCOPE")
                 details.append(f"Resource '{req.resource}' outside capability resources {cap.allowed_resources}")
 
+        delegation_ms = (time.perf_counter() - t_del0) * 1000.0
+
         # Provenance taint check
+        t_prov0 = time.perf_counter()
         prov_summary = ProvenanceService.analyze_agent_provenance(
             db, req.organization_id, req.task_id, req.agent_id, req.action, req.resource
         )
+        provenance_ms = (time.perf_counter() - t_prov0) * 1000.0
+
+        t_pol0 = time.perf_counter()
         mutating_actions = set(policy_def.get("mutating_actions", self.DEFAULT_MUTATING_ACTIONS))
         is_mutating = req.action in mutating_actions
 
@@ -160,7 +182,14 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 violated_rules.append("DENY_TAINTED_PROVENANCE")
                 details.append("Direct UNTRUSTED_EXTERNAL input lacks VERIFIED_INTERNAL validation")
 
+        policy_ms = (time.perf_counter() - t_pol0) * 1000.0
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        stage_ms = {
+            "identity_ms": identity_ms,
+            "delegation_ms": delegation_ms,
+            "provenance_ms": provenance_ms,
+            "policy_ms": policy_ms,
+        }
         if violated_rules:
             primary_code = "+".join(dict.fromkeys(violated_rules))
             return PolicyEvaluationResult(
@@ -172,6 +201,7 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 delegation_id=delegation_id,
                 provenance_summary=prov_summary,
                 latency_ms=elapsed_ms,
+                stage_latencies_ms=stage_ms,
             )
 
         approval_actions = set(policy_def.get("require_approval_actions", []))
@@ -184,6 +214,7 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 delegation_id=delegation_id,
                 provenance_summary=prov_summary,
                 latency_ms=elapsed_ms,
+                stage_latencies_ms=stage_ms,
             )
 
         return PolicyEvaluationResult(
@@ -194,4 +225,5 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
             delegation_id=delegation_id,
             provenance_summary=prov_summary,
             latency_ms=elapsed_ms,
+            stage_latencies_ms=stage_ms,
         )

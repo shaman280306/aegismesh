@@ -15,6 +15,7 @@ for p in (str(_BACKEND_DIR), str(_REPO_ROOT)):
 
 from app.core.config import get_settings
 from app.core.rate_limit import get_rate_limiter
+from app.core.telemetry import get_telemetry
 from app.database.base import Base
 from app.database.session import get_engine, get_session_factory, reset_engine
 from app.delegation.service import clear_nonce_cache
@@ -35,6 +36,7 @@ def isolated_env(tmp_path: Path):
     clear_nonce_cache()
     get_sandbox_store().reset()
     get_rate_limiter().reset(capacity=500, refill_per_sec=100.0)
+    get_telemetry().reset()
 
     import app.database.models  # noqa: F401
 

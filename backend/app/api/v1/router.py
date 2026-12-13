@@ -11,13 +11,16 @@ from app.api.v1 import (
     audit,
     auth,
     authorize,
+    compliance,
     delegations,
     effects,
     executions,
     experiments,
+    forensics,
     health,
     lab,
     mcp,
+    metrics,
     policies,
     provenance,
     rag,
@@ -27,6 +30,7 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(metrics.router)
 api_router.include_router(auth.router)
 api_router.include_router(agents.router)
 api_router.include_router(tasks.router)
@@ -42,6 +46,8 @@ api_router.include_router(approvals.router)
 api_router.include_router(mcp.router)
 api_router.include_router(rag.router)
 api_router.include_router(a2a.router)
+api_router.include_router(forensics.router)
+api_router.include_router(compliance.router)
 api_router.include_router(stream.router)
 api_router.include_router(lab.router)
 api_router.include_router(experiments.router)

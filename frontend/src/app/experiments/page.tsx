@@ -21,6 +21,8 @@ export default function ExperimentsPage() {
   const { workspace, refresh } = useWorkspace();
   const [experiments, setExperiments] = useState<ExperimentItem[]>([]);
   const [running, setRunning] = useState(false);
+  const [fuzzResult, setFuzzResult] = useState<Record<string, unknown> | null>(null);
+  const [loadResult, setLoadResult] = useState<Record<string, unknown> | null>(null);
 
   const load = useCallback(async () => {
     if (!workspace) return;
@@ -50,6 +52,26 @@ export default function ExperimentsPage() {
       await api.runExternalSuite(workspace.organization.id, workspace.user.id);
       await load();
       await refresh();
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runFuzz() {
+    if (!workspace) return;
+    setRunning(true);
+    try {
+      setFuzzResult(await api.runFuzzSuite(workspace.organization.id, workspace.user.id, 42, 20));
+      await refresh();
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function runBurstLoad() {
+    setRunning(true);
+    try {
+      setLoadResult(await api.runLoadTest(500, 4));
     } finally {
       setRunning(false);
     }
@@ -112,7 +134,23 @@ export default function ExperimentsPage() {
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-borderSubtle bg-slatePanel hover:border-amberGold/40 text-steelPlatinum text-xs font-medium disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5 text-emeraldVerified" />
-            <span>Run AgentDojo/InjecAgent (40 Cases)</span>
+            <span>AgentDojo/InjecAgent (40)</span>
+          </button>
+          <button
+            onClick={() => void runFuzz()}
+            disabled={running || !workspace}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-borderSubtle bg-slatePanel hover:border-amberGold/40 text-steelPlatinum text-xs font-medium disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5 text-crimsonBlocked" />
+            <span>120-Case Fuzzer</span>
+          </button>
+          <button
+            onClick={() => void runBurstLoad()}
+            disabled={running}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-borderSubtle bg-slatePanel hover:border-amberGold/40 text-steelPlatinum text-xs font-medium disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5 text-amberGold" />
+            <span>500-Op Load Test</span>
           </button>
           <button
             onClick={() => void runBenchmarks()}
@@ -124,6 +162,27 @@ export default function ExperimentsPage() {
           </button>
         </div>
       </div>
+
+      {(fuzzResult || loadResult) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {fuzzResult && (
+            <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4 space-y-2">
+              <div className="text-xs font-semibold text-amberGold">120-Case Adversarial Fuzzer Results</div>
+              <pre className="text-[11px] font-mono text-steelPlatinum bg-obsidian p-3 rounded border border-borderSubtle overflow-x-auto">
+                {JSON.stringify(fuzzResult, null, 2)}
+              </pre>
+            </div>
+          )}
+          {loadResult && (
+            <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4 space-y-2">
+              <div className="text-xs font-semibold text-emeraldVerified">500-Op Burst Load & Latency Benchmark</div>
+              <pre className="text-[11px] font-mono text-steelPlatinum bg-obsidian p-3 rounded border border-borderSubtle overflow-x-auto">
+                {JSON.stringify(loadResult, null, 2)}
+              </pre>
+            </div>
+          )}
+        </div>
+      )}
 
       {latestList.length === 0 ? (
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-8 text-center text-xs text-steelMuted">

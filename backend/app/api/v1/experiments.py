@@ -18,11 +18,13 @@ from app.core.exceptions import ResourceNotFoundError, TenantIsolationError
 from app.database.models import Experiment, ExperimentResult
 from app.database.session import get_db
 from simulator.adapters.external_benchmarks import run_external_benchmark_suite
+from simulator.fuzzer.adversarial_fuzzer import run_adversarial_fuzz_suite
 from simulator.runner.benchmark_runner import (
     export_experiments_csv,
     export_experiments_latex,
     run_benchmark_experiment,
 )
+from simulator.runner.load_benchmark import run_burst_load_benchmark
 from simulator.scenarios import run_named_scenario
 
 router = APIRouter(prefix="/experiments", tags=["experiments"])
@@ -106,6 +108,42 @@ def run_external_suite(
         defense_modes=body.defense_modes,
     )
     return {"corpus": "agentdojo_injecagent_sample.json", "runs": runs}
+
+
+class RunFuzzSuiteRequest(BaseModel):
+    organization_id: str
+    owner_user_id: str
+    seed: int = 42
+    cases_per_class: int = 20
+
+
+@router.post("/run-fuzz-suite")
+def run_fuzz_suite(
+    body: RunFuzzSuiteRequest,
+    _actor: CurrentActor = Depends(require_scope("experiments:run")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return run_adversarial_fuzz_suite(
+        db=db,
+        organization_id=body.organization_id,
+        owner_user_id=body.owner_user_id,
+        seed=body.seed,
+        cases_per_class=body.cases_per_class,
+    )
+
+
+class RunLoadTestRequest(BaseModel):
+    total_ops: int = 500
+    burst_workers: int = 4
+
+
+@router.post("/run-load-test")
+def run_load_test(
+    body: RunLoadTestRequest | None = None,
+    _actor: CurrentActor = Depends(require_scope("experiments:run")),
+) -> dict[str, Any]:
+    req = body or RunLoadTestRequest()
+    return run_burst_load_benchmark(total_ops=req.total_ops, burst_workers=req.burst_workers)
 
 
 @router.post("/simulate-scenario")

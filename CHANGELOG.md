@@ -1,23 +1,20 @@
 # Changelog
 
+## 0.5.0 (V5 — Cryptographic KMS, Forensic Replay, Adversarial Fuzzer, OTel & Compliance)
+- **AES-256-GCM Envelope KMS & Automated Key Rotation:** Added `backend/app/core/kms.py` (HKDF-SHA256 + AES-256-GCM), `agent_key_versions` table (`ACTIVE`, `ROTATING_GRACE`, `REVOKED`), `POST /api/v1/agents/{agent_id}/rotate-key`, and `keys/{version}/revoke`.
+- **Time-Travel Forensic Replay & Counterfactual What-If Simulator:** Added `backend/app/forensics/service.py`, `/api/v1/forensics/tasks/{task_id}/timeline` & `/replay-what-if`, and `/forensics` step scrubber UI.
+- **Adversarial Fuzzing Suite & URI Traversal Hardening:** Added `simulator/fuzzer/adversarial_fuzzer.py` (120-case 6-class seeded fuzzer), `POST /api/v1/experiments/run-fuzz-suite`, and `posixpath.normpath` + zero-width/NFKC `DENY_PATH_TRAVERSAL` enforcement.
+- **OpenTelemetry Spans, Prometheus `/metrics` & Compliance Evidence Packs:** Added `backend/app/core/telemetry.py`, `GET /api/v1/metrics`, `/metrics/telemetry`, `GET /api/v1/compliance/evidence-pack` (OWASP/NIST/SOC2 signed bundle), and `/compliance` UI.
+- **Concurrency Stress & Hash-Chain Serialization:** Added `simulator/runner/load_benchmark.py` (`500` sequential & burst operations) and thread-safe tail-cache serialization in `HashChainService`.
+
 ## 0.4.0 (V4 — Enterprise Auth & API Vault, Secure RAG Firewall, A2A Mutual-Auth Bus & Live SSE SOC)
-- **Enterprise Auth Portal & Scoped API Key Vault:** Added `/login` authentication portal, `service_api_keys` table (`am_live_` prefix + SHA-256 hash), granular scope enforcement (`require_scope`), `X-Aegis-API-Key` support in `AegisMeshClient` and `AegisMeshLangGraphGuard`, and vault management in `/settings`.
-- **Secure RAG & Knowledge Provenance Firewall:** Added `knowledge_documents` & `knowledge_chunks`, CPU-native `scikit-learn` TF-IDF retrieval (`backend/app/rag/`), trust tiers (`VERIFIED_INTERNAL`, `EXTERNAL_UNVERIFIED`, `POISON_QUARANTINED`), automatic DEAG taint emission, and `/knowledge` UI.
-- **A2A Mutual-Auth Bus & Shared Memory Guard:** Added `a2a_messages` & `shared_memory_entries`, Ed25519 signed envelopes with monotonic `seq_num` replay protection, OWASP ASI05 tainted shared-memory write blocking (`DENY_TAINTED_MEMORY_WRITE`), and `/mesh` UI.
-- **Live SSE SOC Command Center & OWASP Matrix:** Added `GET /api/v1/stream/events` (`text/event-stream`) and `/posture` (`ASI01`–`ASI06`), live SSE ticker and agent quarantine/restore controls on `/dashboard` and `/agents`.
-- **External Benchmark Corpus Adapter:** Added curated 40-case AgentDojo/InjecAgent corpus (`research/datasets/agentdojo_injecagent_sample.json`), `simulator/adapters/external_benchmarks.py`, and `POST /api/v1/experiments/run-external-suite`.
+- Enterprise `/login`, `am_live_` scoped Service API Keys, Secure RAG Firewall (`/knowledge`), A2A Mutual-Auth & ASI05 Memory Guard (`/mesh`), Live SSE SOC `/dashboard`, and 40-case AgentDojo/InjecAgent suite.
 
 ## 0.3.0 (V3 — Production Deployment, Live LLM Adapter & Paper Artifacts)
-- **Cloud PostgreSQL + Render + Vercel Readiness:** Added `normalize_database_url` (`postgres://` / `postgresql://` -> `postgresql+psycopg://` preserving Neon `sslmode=require`), idempotent startup Alembic upgrade + demo workspace auto-seed, `CORS_ORIGIN_REGEX` (`https://*.vercel.app`) + `FRONTEND_URL`, `render.yaml`, `frontend/vercel.json`, and `psycopg[binary]`.
-- **OpenAI-Compatible & Groq/Ollama Live Agent Adapter:** Added `integrations/llm_agent/runner.py` (`LiveMultiAgentRunner`) and `POST /api/v1/lab/run-live-agent`.
-- **Reproducible Paper & Patent Artifact CLI:** Added `research/generate_paper_artifacts.py --trials 250 --seed 42`.
+- PostgreSQL/Neon URL normalization, `render.yaml`, `frontend/vercel.json`, OpenAI/Groq/Ollama live agent adapter, and `research/generate_paper_artifacts.py`.
 
 ## 0.2.0 (V2 — MNC-Grade Architectural Hardening)
-- **Obsidian, Tungsten & Amber-Gold UI Overhaul:** `#070709` / `#0E0F13` / `#F59E0B` palette, `Ctrl+K` Command Palette, `ProofInspectorDrawer`.
-- **MCP JSON-RPC 2.0 Security Proxy & Rug-Pull Defense:** `mcp_tool_manifests`, `/api/v1/mcp/rpc`, `/mcp` UI.
-- **HITL Approval & Signed Override Workflow:** `approval_requests`, `/api/v1/approvals`, `/approvals` UI.
-- **250-Trial Statistical Benchmark & Ablation Engine:** 8 modes, 95% CI, P50/P95/P99, CSV/LaTeX exports.
-- **JWT Authentication, RBAC & Rate Limiting:** `/register`, `/login`, `/demo-session`, `TokenBucketRateLimiter`.
+- Obsidian/Tungsten/Amber-Gold UI, `Ctrl+K` Command Palette, `ProofInspectorDrawer`, MCP JSON-RPC 2.0 Security Proxy, HITL Approvals, 250-trial ablations, and JWT RBAC + Rate Limiting.
 
 ## 0.1.0 — Initial Release (V1)
 - Modular monolith FastAPI Control Plane, Ed25519 delegation attenuation, DEAG provenance, append-only SHA-256 ledger, 4-agent simulator, ML anomaly detection, and Next.js console.

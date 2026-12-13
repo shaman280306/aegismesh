@@ -206,7 +206,7 @@ class DelegationService:
                 raise CapabilityAttenuationError(reason)
 
             parent_issuer = IdentityService.get_agent(db, organization_id, parent_cap.issuer_agent_id)
-            if not verify_capability_signature(parent_cap, parent_issuer):
+            if not verify_capability_signature(parent_cap, parent_issuer, db=db):
                 reason = "Parent capability Ed25519 signature verification failed"
                 cls._record_rejected_delegation(
                     db, organization_id, task.id, parent_agent.id, child_agent.id, parent_delegation_id, reason
@@ -269,7 +269,7 @@ class DelegationService:
         if not allowed_actions or not allowed_resources:
             raise AegisMeshError("allowed_actions and allowed_resources must be non-empty", code="INVALID_CAPABILITY")
 
-        priv_key = issuer_private_key_pem or IdentityService.get_local_private_key(organization_id, parent_agent.id)
+        priv_key = issuer_private_key_pem or IdentityService.get_local_private_key(organization_id, parent_agent.id, db=db)
         if not priv_key:
             raise SignatureVerificationError("Issuer private key unavailable to sign attenuated capability")
 

@@ -392,6 +392,25 @@ class SharedMemoryEntry(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     record_hash: Mapped[str] = mapped_column(String(128), nullable=False)
 
 
+class AgentKeyVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Multi-version envelope-encrypted Ed25519 agent key rotation table."""
+
+    __tablename__ = "agent_key_versions"
+    __table_args__ = (UniqueConstraint("agent_id", "version", name="uq_agent_key_version"),)
+
+    agent_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    public_key_pem: Mapped[str] = mapped_column(Text, nullable=False)
+    encrypted_private_key_b64: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="ACTIVE", nullable=False, index=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 

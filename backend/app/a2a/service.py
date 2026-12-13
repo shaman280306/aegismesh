@@ -84,7 +84,7 @@ class A2AMeshService:
 
         sig = signature_b64
         if not sig:
-            priv_key = IdentityService.get_local_private_key(organization_id, sender.id)
+            priv_key = IdentityService.get_local_private_key(organization_id, sender.id, db=db)
             if not priv_key:
                 raise AegisMeshError("Missing sender private key or signature_b64", code="MISSING_A2A_SIG", status_code=400)
             sig = sign_ed25519(priv_key, envelope)
