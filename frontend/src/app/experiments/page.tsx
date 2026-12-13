@@ -43,6 +43,18 @@ export default function ExperimentsPage() {
     }
   }
 
+  async function runExternalCorpus() {
+    if (!workspace) return;
+    setRunning(true);
+    try {
+      await api.runExternalSuite(workspace.organization.id, workspace.user.id);
+      await load();
+      await refresh();
+    } finally {
+      setRunning(false);
+    }
+  }
+
   const latestByMode = new Map<string, ExperimentItem>();
   for (const exp of experiments) {
     if (!latestByMode.has(exp.defense_mode)) {
@@ -94,6 +106,14 @@ export default function ExperimentsPage() {
               </a>
             </>
           )}
+          <button
+            onClick={() => void runExternalCorpus()}
+            disabled={running || !workspace}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-borderSubtle bg-slatePanel hover:border-amberGold/40 text-steelPlatinum text-xs font-medium disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5 text-emeraldVerified" />
+            <span>Run AgentDojo/InjecAgent (40 Cases)</span>
+          </button>
           <button
             onClick={() => void runBenchmarks()}
             disabled={running || !workspace}

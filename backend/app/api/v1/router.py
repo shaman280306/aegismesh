@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    a2a,
     agents,
     alerts,
     analytics,
@@ -19,6 +20,8 @@ from app.api.v1 import (
     mcp,
     policies,
     provenance,
+    rag,
+    stream,
     tasks,
 )
 
@@ -37,6 +40,9 @@ api_router.include_router(policies.router)
 api_router.include_router(alerts.router)
 api_router.include_router(approvals.router)
 api_router.include_router(mcp.router)
+api_router.include_router(rag.router)
+api_router.include_router(a2a.router)
+api_router.include_router(stream.router)
 api_router.include_router(lab.router)
 api_router.include_router(experiments.router)
 api_router.include_router(analytics.router)

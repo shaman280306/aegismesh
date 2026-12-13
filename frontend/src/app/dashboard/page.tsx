@@ -1,9 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { Radio, ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
-import { api } from "@/lib/api";
-import type { AgentItem, DecisionItem, DelegationPair, EffectItem, SecurityAlertItem } from "@/lib/types";
+import { API_BASE, api } from "@/lib/api";
+import type {
+  AgentItem,
+  DecisionItem,
+  DelegationPair,
+  EffectItem,
+  OwaspPostureItem,
+  SecurityAlertItem,
+  SseTelemetryEvent,
+} from "@/lib/types";
 import { StatusBadge } from "@/components/layout/StatusBadge";
 import { EmptyStateCTA } from "@/components/ui/EmptyStateCTA";
 
@@ -14,6 +23,9 @@ export default function DashboardPage() {
   const [decisions, setDecisions] = useState<DecisionItem[]>([]);
   const [effects, setEffects] = useState<EffectItem[]>([]);
   const [alerts, setAlerts] = useState<SecurityAlertItem[]>([]);
+  const [posture, setPosture] = useState<OwaspPostureItem[]>([]);
+  const [liveEvents, setLiveEvents] = useState<SseTelemetryEvent[]>([]);
+  const [sseConnected, setSseConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,20 +35,22 @@ export default function DashboardPage() {
     setError(null);
     try {
       const orgId = workspace.organization.id;
-      const [ag, del, dec, eff, al] = await Promise.all([
+      const [ag, del, dec, eff, al, pos] = await Promise.all([
         api.listAgents(orgId),
         api.listDelegations(orgId),
         api.listDecisions(orgId),
         api.listEffects(orgId),
         api.listAlerts(orgId),
+        api.getOwaspPosture(orgId),
       ]);
       setAgents(ag);
       setDelegations(del);
       setDecisions(dec);
       setEffects(eff);
       setAlerts(al);
+      setPosture(pos.matrix);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load dashboard telemetry");
+      setError(e instanceof Error ? e.message : "Failed to load SOC telemetry");
     } finally {
       setLoading(false);
     }
@@ -46,8 +60,50 @@ export default function DashboardPage() {
     void loadData();
   }, [loadData]);
 
+  // Live SSE EventSource subscription
+  useEffect(() => {
+    if (!workspace) return;
+    const url = `${API_BASE}/stream/events?organization_id=${encodeURIComponent(workspace.organization.id)}`;
+    const es = new EventSource(url);
+
+    es.onopen = () => setSseConnected(true);
+    es.onerror = () => setSseConnected(false);
+
+    const handlePayload = (ev: MessageEvent) => {
+      try {
+        const data = JSON.parse(ev.data) as { events?: SseTelemetryEvent[]; posture?: OwaspPostureItem[] };
+        if (data.events && data.events.length > 0) {
+          setLiveEvents((prev) => {
+            const seen = new Set(data.events!.map((x) => x.id));
+            return [...data.events!, ...prev.filter((p) => !seen.has(p.id))].slice(0, 14);
+          });
+        }
+        if (data.posture) setPosture(data.posture);
+      } catch {
+        // ignore malformed heartbeat frames
+      }
+    };
+
+    es.addEventListener("snapshot", handlePayload);
+    es.addEventListener("telemetry", handlePayload);
+    return () => {
+      es.close();
+      setSseConnected(false);
+    };
+  }, [workspace]);
+
+  async function toggleQuarantine(agent: AgentItem) {
+    if (!workspace) return;
+    if (agent.status === "ACTIVE") {
+      await api.quarantineAgent(agent.id, workspace.organization.id, "SOC Command immediate quarantine");
+    } else if (agent.status === "QUARANTINED") {
+      await api.restoreAgent(agent.id, workspace.organization.id);
+    }
+    await loadData();
+  }
+
   if (loading) {
-    return <div className="text-xs font-mono text-slate-400">Loading security command telemetry...</div>;
+    return <div className="text-xs font-mono text-steelMuted">Loading real-time SOC Command telemetry...</div>;
   }
 
   if (error) {
@@ -58,7 +114,7 @@ export default function DashboardPage() {
     return (
       <EmptyStateCTA
         title="No Multi-Agent Telemetry Recorded Yet"
-        description="Execute the initial 4-agent controlled demonstration (Workflow A Benign + Workflow B Indirect Prompt Injection) to populate live DEAG telemetry, policy decisions, and SHA-256 effect proofs."
+        description="Execute the initial 4-agent controlled demonstration (Workflow A Benign + Workflow B Indirect Prompt Injection) to populate live SOC telemetry, OWASP posture metrics, and SHA-256 effect proofs."
         onCompleted={loadData}
       />
     );
@@ -66,87 +122,133 @@ export default function DashboardPage() {
 
   const activeDelegations = delegations.filter((d) => d.delegation.status === "ACTIVE").length;
   const blockedActions = decisions.filter((d) => d.decision === "DENY").length;
-  const verifiedEffects = effects.length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold text-slate-100">Security Command Dashboard</h1>
-        <p className="text-xs text-slate-400">Live control plane metrics computed from append-only database records.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-lg font-semibold text-steelPlatinum">Real-Time SOC Command Center</h1>
+          <p className="text-xs text-steelMuted">
+            Live SSE telemetry stream, OWASP Agentic Top 10 (2026) posture matrix, and instant agent quarantine controls.
+          </p>
+        </div>
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-borderSubtle bg-slatePanel text-[11px] font-mono">
+          <Radio className={`h-3.5 w-3.5 ${sseConnected ? "text-emeraldVerified animate-pulse" : "text-amberGold"}`} />
+          <span className={sseConnected ? "text-emeraldVerified" : "text-amberGold"}>
+            {sseConnected ? "SSE STREAM LIVE" : "SSE RECONNECTING"}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <div className="text-[11px] font-mono text-slate-400">REGISTERED AGENTS</div>
-          <div className="text-2xl font-semibold text-slate-100 mt-1">{agents.length}</div>
+          <div className="text-[11px] font-mono text-steelMuted">REGISTERED AGENTS</div>
+          <div className="text-2xl font-semibold text-steelPlatinum mt-1">{agents.length}</div>
         </div>
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <div className="text-[11px] font-mono text-slate-400">ACTIVE DELEGATIONS</div>
-          <div className="text-2xl font-semibold text-cyanAccent mt-1">{activeDelegations}</div>
+          <div className="text-[11px] font-mono text-steelMuted">ACTIVE DELEGATIONS</div>
+          <div className="text-2xl font-semibold text-amberGold mt-1">{activeDelegations}</div>
         </div>
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <div className="text-[11px] font-mono text-slate-400">POLICY EVALUATIONS</div>
-          <div className="text-2xl font-semibold text-cobaltAccent mt-1">{decisions.length}</div>
+          <div className="text-[11px] font-mono text-steelMuted">POLICY EVALUATIONS</div>
+          <div className="text-2xl font-semibold text-steelPlatinum mt-1">{decisions.length}</div>
         </div>
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <div className="text-[11px] font-mono text-slate-400">BLOCKED ACTIONS</div>
+          <div className="text-[11px] font-mono text-steelMuted">BLOCKED ACTIONS</div>
           <div className="text-2xl font-semibold text-crimsonBlocked mt-1">{blockedActions}</div>
         </div>
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <div className="text-[11px] font-mono text-slate-400">VERIFIED EFFECTS</div>
-          <div className="text-2xl font-semibold text-emeraldVerified mt-1">{verifiedEffects}</div>
+          <div className="text-[11px] font-mono text-steelMuted">VERIFIED EFFECTS</div>
+          <div className="text-2xl font-semibold text-emeraldVerified mt-1">{effects.length}</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <h2 className="text-sm font-semibold text-slate-100 mb-3">Recent Policy Decisions</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="text-[11px] font-mono text-slate-400 border-b border-borderSubtle">
-                <tr>
-                  <th className="py-2 pr-3">Decision</th>
-                  <th className="py-2 pr-3">Action</th>
-                  <th className="py-2 pr-3">Resource</th>
-                  <th className="py-2">Reason</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-borderSubtle/60">
-                {decisions.slice(0, 10).map((d) => (
-                  <tr key={d.id}>
-                    <td className="py-2 pr-3">
-                      <StatusBadge label={d.decision} />
-                    </td>
-                    <td className="py-2 pr-3 font-mono text-slate-200">{d.action}</td>
-                    <td className="py-2 pr-3 font-mono text-slate-400 truncate max-w-[180px]">{d.resource}</td>
-                    <td className="py-2 font-mono text-[11px] text-slate-300">{d.reason_code}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4 space-y-3">
+        <h2 className="text-sm font-semibold text-steelPlatinum">OWASP Agentic Top 10 (2026) Coverage & Incident Matrix</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {posture.map((row) => (
+            <div key={row.code} className="rounded border border-borderSubtle bg-obsidian p-3 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-semibold text-amberGold">{row.code}</span>
+                <StatusBadge label={row.status} />
+              </div>
+              <div className="text-xs font-medium text-steelPlatinum">{row.title}</div>
+              <div className="text-[11px] text-steelMuted">{row.control}</div>
+              <div className="text-[11px] font-mono text-emeraldVerified">
+                Blocked / Contained: {row.incidents_contained}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 rounded-lg border border-borderSubtle bg-slatePanel p-4 space-y-3">
+          <h2 className="text-sm font-semibold text-steelPlatinum">Live SSE Security Telemetry Ticker</h2>
+          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+            {liveEvents.map((ev) => (
+              <div key={ev.id} className="rounded border border-borderSubtle bg-obsidian p-2.5 text-xs flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="font-mono text-[10px] text-amberGold mr-2">{ev.kind}</span>
+                  <span className="text-steelPlatinum truncate">{ev.summary}</span>
+                </div>
+                <StatusBadge label={ev.status} />
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
-          <h2 className="text-sm font-semibold text-slate-100 mb-3">Recent Security Alerts</h2>
-          {alerts.length === 0 ? (
-            <div className="text-xs text-slate-500 py-6 text-center">No security alerts raised yet.</div>
-          ) : (
-            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-              {alerts.slice(0, 10).map((a) => (
-                <div key={a.id} className="rounded border border-borderSubtle bg-obsidian p-3">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <div className="flex items-center gap-2">
-                      <StatusBadge label={a.severity} />
-                      <span className="text-[11px] font-mono text-slate-300">{a.classification}</span>
-                    </div>
-                    <StatusBadge label={a.status} />
-                  </div>
-                  <p className="text-xs text-slate-400 leading-relaxed">{a.description}</p>
+        <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4 space-y-3">
+          <h2 className="text-sm font-semibold text-steelPlatinum">Agent Quarantine Controls</h2>
+          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+            {agents.map((a) => (
+              <div key={a.id} className="rounded border border-borderSubtle bg-obsidian p-3 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-medium text-steelPlatinum truncate">{a.name}</div>
+                  <div className="text-[10px] font-mono text-steelMuted">{a.role_type}</div>
                 </div>
-              ))}
+                <div className="flex items-center gap-2 shrink-0">
+                  <StatusBadge label={a.status} />
+                  {a.status === "ACTIVE" && (
+                    <button
+                      onClick={() => void toggleQuarantine(a)}
+                      className="p-1.5 rounded border border-amberGold/40 bg-amberGold/10 text-amberGold hover:bg-amberGold/20"
+                      title="Quarantine Agent"
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {a.status === "QUARANTINED" && (
+                    <button
+                      onClick={() => void toggleQuarantine(a)}
+                      className="p-1.5 rounded border border-emeraldVerified/40 bg-emeraldVerified/10 text-emeraldVerified hover:bg-emeraldVerified/20"
+                      title="Restore Agent"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
+        <h2 className="text-sm font-semibold text-steelPlatinum mb-3">Recent Security Alerts ({alerts.length})</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {alerts.slice(0, 6).map((a) => (
+            <div key={a.id} className="rounded border border-borderSubtle bg-obsidian p-3">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2">
+                  <StatusBadge label={a.severity} />
+                  <span className="text-[11px] font-mono text-steelPlatinum">{a.classification}</span>
+                </div>
+                <StatusBadge label={a.status} />
+              </div>
+              <p className="text-xs text-steelMuted leading-relaxed">{a.description}</p>
             </div>
-          )}
+          ))}
         </div>
       </div>
     </div>

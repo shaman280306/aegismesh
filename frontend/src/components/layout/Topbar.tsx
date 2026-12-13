@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Bell, Command, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
+import { Bell, Command, LogIn, RefreshCw, ShieldCheck, ShieldOff, UserCheck } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
 import { StatusBadge } from "./StatusBadge";
 
@@ -28,7 +28,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         {onOpenPalette && (
           <button
             onClick={onOpenPalette}
@@ -57,17 +57,34 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
         </Link>
 
         {health ? (
-          <div className="flex items-center gap-2 text-xs">
+          <div className="hidden md:flex items-center gap-2 text-xs">
             <ShieldCheck className="h-4 w-4 text-emeraldVerified" />
-            <span className="text-steelMuted hidden md:inline">Ledger:</span>
             <StatusBadge label={health.audit_chain_integrity} />
           </div>
         ) : (
           <div className="flex items-center gap-1.5 text-xs text-crimsonBlocked">
             <ShieldOff className="h-4 w-4" />
-            <span>{error ? "Backend Offline" : "Connecting..."}</span>
+            <span>{error ? "Offline" : "Connecting..."}</span>
           </div>
         )}
+
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-borderSubtle bg-slateElevated hover:border-amberGold/40 text-xs text-steelPlatinum transition-colors"
+          title="Switch User / Role / Auth Portal"
+        >
+          {workspace ? (
+            <>
+              <UserCheck className="h-3.5 w-3.5 text-emeraldVerified" />
+              <span className="hidden lg:inline font-mono text-[11px]">{workspace.user.email.split("@")[0]}</span>
+            </>
+          ) : (
+            <>
+              <LogIn className="h-3.5 w-3.5 text-amberGold" />
+              <span>Sign In</span>
+            </>
+          )}
+        </Link>
 
         <button
           onClick={() => void refresh()}
@@ -75,7 +92,6 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
           title="Refresh control plane state"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-amberGold" : ""}`} />
-          <span className="hidden sm:inline">Sync</span>
         </button>
       </div>
     </header>

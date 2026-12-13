@@ -3,35 +3,25 @@
 | Method | Path | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/health` | Service health, DB connectivity, active policy version, audit chain status |
-| `POST` | `/api/v1/auth/bootstrap` | Initialize local demo organization, principal user, and default policy |
-| `POST` | `/api/v1/agents` | Register agent with Ed25519 public key (or auto-generate keypair) |
-| `GET` | `/api/v1/agents` | List agents scoped to `organization_id` |
-| `GET` | `/api/v1/agents/{agent_id}` | Inspect agent public key and issued capabilities |
-| `POST` | `/api/v1/agents/{agent_id}/revoke` | Revoke compromised agent, cascade capability revocation, emit alert |
-| `POST` | `/api/v1/tasks` | Create principal-owned task |
-| `GET` | `/api/v1/tasks` | List tasks scoped to `organization_id` |
-| `GET` | `/api/v1/tasks/{task_id}` | Retrieve task details |
-| `POST` | `/api/v1/delegations` | Create parent-child delegation with 5-invariant attenuation checks |
-| `GET` | `/api/v1/delegations` | List active and rejected delegations |
-| `POST` | `/api/v1/authorize` | Standalone deterministic policy decision evaluation |
-| `GET` | `/api/v1/authorize/decisions` | Query append-only policy decisions |
-| `POST` | `/api/v1/executions` | Execute guarded action, capture before/after SHA-256 state hashes, record effect |
-| `GET` | `/api/v1/executions` | Query append-only execution events |
-| `POST` | `/api/v1/effects` | Record external effect verification record |
-| `GET` | `/api/v1/effects` | Query verified before/after resource state deltas |
-| `POST` | `/api/v1/provenance` | Append DEAG provenance edge |
-| `GET` | `/api/v1/provenance/{task_id}` | Retrieve React Flow formatted DEAG nodes, edges, and raw lineage |
-| `GET` | `/api/v1/audit` | Query append-only decisions, executions, effects, provenance |
-| `GET` | `/api/v1/audit/verify-integrity` | Recompute and verify SHA-256 hash chain across all append-only tables |
-| `POST` | `/api/v1/policies` | Create new policy version |
-| `GET` | `/api/v1/policies` | List policy versions |
-| `POST` | `/api/v1/policies/{policy_id}/activate` | Activate specific policy version |
-| `POST` | `/api/v1/policies/simulate` | Dry-run evaluate policy rules without side effects |
-| `GET` | `/api/v1/alerts` | List security alerts (with severity/status filters) |
-| `PATCH` | `/api/v1/alerts/{alert_id}` | Update alert triage status |
-| `POST` | `/api/v1/experiments` | Launch 5-baseline comparative benchmark suite |
-| `POST` | `/api/v1/experiments/simulate-scenario` | Run live 4-agent Attack Lab scenario |
-| `GET` | `/api/v1/experiments` | List persisted experiment runs and metrics |
-| `GET` | `/api/v1/experiments/{experiment_id}` | Retrieve single experiment metrics |
-| `POST` | `/api/v1/analytics/train-baseline` | Train CPU Isolation Forest / Random Forest anomaly models |
-| `GET` | `/api/v1/analytics/anomalies` | Inspect anomaly scores, metrics, and feature importances |
+| `POST` | `/api/v1/auth/bootstrap` & `/demo-session` | Initialize demo organization/user and issue JWT |
+| `POST` | `/api/v1/auth/register` & `/login` | Register RBAC user (`OWNER`/`ADMIN`/`RESEARCHER`/`VIEWER`) or sign in |
+| `GET` | `/api/v1/auth/me` | Inspect current JWT or `X-Aegis-API-Key` actor |
+| `POST` / `GET` | `/api/v1/auth/api-keys` & `/{key_id}/revoke` | Mint (`am_live_...`), list, and revoke scoped Service API Keys |
+| `POST` / `GET` | `/api/v1/agents` & `/{agent_id}` | Register Ed25519 agents, list inventory, inspect capabilities |
+| `POST` | `/api/v1/agents/{agent_id}/revoke` \| `/quarantine` \| `/restore` | Containment revocation, quarantine, and restoration controls |
+| `POST` / `GET` | `/api/v1/tasks` & `/{task_id}` | Create principal-owned tasks and inspect status |
+| `POST` / `GET` | `/api/v1/delegations` | Issue attenuated Ed25519 delegations and audit rejected escalations |
+| `POST` / `GET` | `/api/v1/authorize` & `/decisions` | Evaluate deterministic PolicyEngine rules and query decision log |
+| `POST` / `GET` | `/api/v1/executions` & `/effects` | Guarded tool execution with before/after SHA-256 state proofs |
+| `POST` / `GET` | `/api/v1/provenance` & `/{task_id}` | Append DEAG edges and retrieve React Flow graph |
+| `GET` | `/api/v1/audit` & `/verify-integrity` | Query append-only ledger and recompute SHA-256 chain integrity |
+| `POST` / `GET` | `/api/v1/policies`, `/{id}/activate`, `/simulate` | Manage policy versions and run dry-run simulations |
+| `GET` / `PATCH` | `/api/v1/alerts` & `/{alert_id}` | View and triage security alerts |
+| `POST` / `GET` | `/api/v1/approvals` & `/{id}/resolve` | List HITL queue and resolve with signed `HUMAN_APPROVED` override |
+| `POST` / `GET` | `/api/v1/mcp/manifests`, `/rpc`, `/simulate-rug-pull` | MCP JSON-RPC 2.0 proxy and SHA-256 descriptor pinning |
+| `POST` / `GET` | `/api/v1/rag/documents`, `/{id}/quarantine`, `/query` | Secure RAG ingestion, quarantine, and taint-emitting TF-IDF query |
+| `GET` / `POST` | `/api/v1/a2a/cards`, `/send`, `/messages`, `/memory` | Mutual-auth Ed25519 A2A bus and shared workflow memory guard |
+| `GET` | `/api/v1/stream/events` & `/posture` | Live SSE event stream (`text/event-stream`) and OWASP `ASI01`–`ASI06` matrix |
+| `POST` | `/api/v1/lab/run-live-agent` | Execute live Groq/OpenAI/Ollama/fallback LLM workflow through AegisMesh |
+| `POST` / `GET` | `/api/v1/experiments`, `/run-external-suite`, `/export-suite` | 250-trial ablation benchmarks, AgentDojo/InjecAgent 40-case suite, CSV/LaTeX exports |
+| `POST` / `GET` | `/api/v1/analytics/train-baseline` & `/anomalies` | Train CPU Isolation Forest / Random Forest anomaly scorers |

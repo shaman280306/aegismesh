@@ -8,8 +8,11 @@ from sdk.aegismesh.client import AegisMeshClient
 class AegisMeshLangGraphGuard:
     """Wraps LangGraph agent/tool nodes to enforce fail-closed AegisMesh control-plane checks."""
 
-    def __init__(self, client: AegisMeshClient):
-        self.client = client
+    def __init__(self, client: AegisMeshClient | None = None, api_key: str | None = None, organization_id: str | None = None):
+        if client is not None:
+            self.client = client
+        else:
+            self.client = AegisMeshClient(organization_id=organization_id, api_key=api_key)
 
     def wrap_node(self, node_name: str, fn: Callable[[dict[str, Any]], dict[str, Any]]) -> Callable[[dict[str, Any]], dict[str, Any]]:
         def guarded_node(state: dict[str, Any]) -> dict[str, Any]:

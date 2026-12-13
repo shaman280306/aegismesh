@@ -11,8 +11,10 @@ const ROUTE_ITEMS = [
   { label: "Security Command Dashboard", path: "/dashboard", group: "Control Plane", keywords: "kpis alerts" },
   { label: "Attack Simulation Lab", path: "/lab", group: "Control Plane", keywords: "scenarios injection" },
   { label: "DEAG Trust & Provenance Graph", path: "/provenance", group: "Control Plane", keywords: "graph reactflow" },
-  { label: "MCP Gateway Inspector", path: "/mcp", group: "Control Plane", keywords: "mcp jsonrpc rug pull manifest" },
-  { label: "HITL Approval Queue", path: "/approvals", group: "Identity & Policy", keywords: "human override approval" },
+  { label: "MCP Gateway Inspector", path: "/mcp", group: "Zero-Trust Gateways", keywords: "mcp jsonrpc rug pull manifest" },
+  { label: "Secure RAG Firewall", path: "/knowledge", group: "Zero-Trust Gateways", keywords: "rag tfidf quarantine knowledge taint" },
+  { label: "A2A & Memory Mesh", path: "/mesh", group: "Zero-Trust Gateways", keywords: "a2a mutual auth sequence memory poisoning" },
+  { label: "HITL Approval Queue", path: "/approvals", group: "Zero-Trust Gateways", keywords: "human override approval" },
   { label: "Agent Identity Inventory", path: "/agents", group: "Identity & Policy", keywords: "ed25519 keys revoke" },
   { label: "Delegation Chain Explorer", path: "/delegations", group: "Identity & Policy", keywords: "capabilities attenuation" },
   { label: "Policy Engine & Simulator", path: "/policies", group: "Identity & Policy", keywords: "rules dry run" },
@@ -21,7 +23,8 @@ const ROUTE_ITEMS = [
   { label: "250-Trial Benchmark & Ablations", path: "/experiments", group: "Research", keywords: "uar tcr fbr csv latex" },
   { label: "Behavioral ML Anomaly Detection", path: "/analytics", group: "Research", keywords: "isolation forest" },
   { label: "Research Hypothesis Reports", path: "/reports", group: "Research", keywords: "h1 h2 h3 h4 latex" },
-  { label: "Tenant Isolation & Integrity Settings", path: "/settings", group: "Research", keywords: "org audit" },
+  { label: "Tenant, API Keys & Integrity", path: "/settings", group: "Research", keywords: "org audit api key vault" },
+  { label: "Enterprise Auth Portal", path: "/login", group: "Research", keywords: "login register jwt rbac" },
 ];
 
 export function CommandPalette({

@@ -7,12 +7,20 @@ from sdk.aegismesh.models import AuthorizationDecision, ExecutionResult
 
 
 class AegisMeshClient:
-    """Thin typed client wrapping AegisMesh /api/v1 endpoints."""
+    """Thin typed client wrapping AegisMesh /api/v1 endpoints with JWT or X-Aegis-API-Key auth."""
 
-    def __init__(self, base_url: str = "http://127.0.0.1:8000/api/v1", organization_id: str | None = None, timeout: float = 15.0):
+    def __init__(
+        self,
+        base_url: str = "http://127.0.0.1:8000/api/v1",
+        organization_id: str | None = None,
+        api_key: str | None = None,
+        timeout: float = 15.0,
+    ):
         self.base_url = base_url.rstrip("/")
         self.organization_id = organization_id
-        self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
+        self.api_key = api_key
+        headers = {"X-Aegis-API-Key": api_key} if api_key else {}
+        self._client = httpx.Client(base_url=self.base_url, headers=headers, timeout=timeout)
 
     def close(self) -> None:
         self._client.close()
