@@ -13,4 +13,11 @@
 ## Key & Secret Handling (AES-256-GCM Envelope KMS)
 - Agent Ed25519 private keys are encrypted at rest via `EnvelopeKmsService` (HKDF-SHA256 KEK + per-key 256-bit DEK under AES-256-GCM with AAD binding) inside `agent_key_versions`.
 - Service API keys (`am_live_...`) are stored solely as SHA-256 digests + 8-character prefixes.
-- Never commit `.env`, `*.pem`, `*.key`, `*.db*`, or `backend/runtime_keys/`.
+- Transparency Signed Tree Heads use a dedicated Ed25519 key store (`backend/.transparency_keys/`, ignored by Git) separate from agent signing keys.
+- Never commit `.env`, `*.pem`, `*.key`, `*.db*`, `backend/runtime_keys/`, or `backend/.transparency_keys/`.
+
+## V7 Security Controls & Trust-Domain Boundaries
+- **Compositional & Shared-Budget Containment:** Finite-trace LTL monitor & atomic `WorkflowBudgetEngine` fail closed (`DENY` / `QUARANTINE_AGENT` / `PAUSE_TASK`) on missing task context, staged taint laundering, or budget overflow.
+- **External Witness Independence Honesty:** `LocalDevWitnessAdapter` and co-located `SeparateFileWitnessAdapter` do not claim host-compromise independence (`trust_domain_independent=False`). Production split-view defense requires `RemoteWitnessClient` in a separate failure domain.
+- **Non-Weakening Policy Synthesis:** Synthesized policy proposals cannot relax existing taint/mutation/depth protections (`weakens_security=True` blocked) and require explicit human approval prior to activation.
+- **MCP Correlation & Drift Guards:** `McpTransportHandler` validates JSON-RPC 2.0 envelopes, rejects replayed correlation IDs (`-32005`), enforces timeouts (`-32006`), and blocks descriptor drift (`-32003`).

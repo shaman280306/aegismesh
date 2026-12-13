@@ -1,13 +1,13 @@
 {
   "model_id": "v7_merkle_transparency",
   "tla_spec_path": "formal/v7/MerkleTransparency.tla",
-  "generated_at_utc": "2026-12-13T12:49:37.141481+00:00",
+  "generated_at_utc": "2026-12-13T13:06:41.397351+00:00",
   "status": "PASSED",
   "distinct_states": 763,
   "transitions_explored": 2874,
   "max_depth": 8,
   "max_states_bound": 2500,
-  "elapsed_ms": 48.5,
+  "elapsed_ms": 41.092,
   "peak_memory_kb": 229.68,
   "invariants_checked": [
     "Inv_WitnessMonotonicPrefix",

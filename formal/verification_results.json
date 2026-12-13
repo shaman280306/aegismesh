@@ -1,7 +1,7 @@
 {
   "formal_model_version": "v6.0.0",
   "checker_engine": "Python Bounded Explicit-State BFS Invariant Verifier (mirrored to TLA+ specs; local JVM/TLC absent)",
-  "generated_at_utc": "2026-12-13T11:50:48.242482+00:00",
+  "generated_at_utc": "2026-12-13T13:06:40.679857+00:00",
   "overall_status": "BOUNDED_MODELS_PASSED",
   "total_models": 5,
   "passed_models": 5,
@@ -16,8 +16,8 @@
       "transitions_explored": 16838,
       "max_depth": 11,
       "max_states_bound": 8000,
-      "elapsed_ms": 1593.276,
-      "peak_memory_kb": 2376.87,
+      "elapsed_ms": 1261.524,
+      "peak_memory_kb": 2393.93,
       "invariants_checked": [
         "Inv1_ChildNeverExceedsParent",
         "Inv2_RevokedCannotAuthorize",
@@ -45,8 +45,8 @@
       "transitions_explored": 5544,
       "max_depth": 9,
       "max_states_bound": 8000,
-      "elapsed_ms": 162.457,
-      "peak_memory_kb": 401.65,
+      "elapsed_ms": 131.107,
+      "peak_memory_kb": 402.92,
       "invariants_checked": [
         "Inv_SingleActiveKey",
         "Inv_RevokedNeverVerifies",
@@ -73,8 +73,8 @@
       "transitions_explored": 72,
       "max_depth": 6,
       "max_states_bound": 5000,
-      "elapsed_ms": 1.175,
-      "peak_memory_kb": 9.02,
+      "elapsed_ms": 1.11,
+      "peak_memory_kb": 8.69,
       "invariants_checked": [
         "Inv_OnlyApprovedMutates",
         "Inv_TupleBound",
@@ -103,7 +103,7 @@
       "transitions_explored": 1719,
       "max_depth": 8,
       "max_states_bound": 5000,
-      "elapsed_ms": 22.719,
+      "elapsed_ms": 17.887,
       "peak_memory_kb": 57.39,
       "invariants_checked": [
         "Inv_CleanLedgerValid",
@@ -130,7 +130,7 @@
       "transitions_explored": 384,
       "max_depth": 8,
       "max_states_bound": 3000,
-      "elapsed_ms": 2.599,
+      "elapsed_ms": 2.122,
       "peak_memory_kb": 24.37,
       "invariants_checked": [
         "Inv_AllowImpliesPinnedAndMatch",

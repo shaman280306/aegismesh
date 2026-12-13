@@ -24,3 +24,7 @@ The core formal artifact is a directed graph $G = (V, E)$:
 
 ## Append-Only Audit & Effect Ledger
 Four tables (`policy_decisions`, `provenance_events`, `execution_events`, `effect_records`) enforce ORM-level `before_flush` immutability (`AppendOnlyViolationError`) and thread-safe serialized SHA-256 hash chaining (`HashChainService`) with SQLAlchemy `after_rollback` cache eviction and `populate_existing()` verification via `GET /api/v1/audit/verify-integrity`.
+
+## V7 Compositional Security, Merkle Transparency, Policy Synthesis & MCP Interop
+- See detailed architecture in [docs/V7_ARCHITECTURE.md](docs/V7_ARCHITECTURE.md), [docs/COMPOSITIONAL_SECURITY_MODEL.md](docs/COMPOSITIONAL_SECURITY_MODEL.md), [docs/MERKLE_TRANSPARENCY_PROTOCOL.md](docs/MERKLE_TRANSPARENCY_PROTOCOL.md), [docs/POLICY_SYNTHESIS_METHODOLOGY.md](docs/POLICY_SYNTHESIS_METHODOLOGY.md), and [docs/ARENA_METHODOLOGY.md](docs/ARENA_METHODOLOGY.md).
+- Database schema encompasses 31 additive relational tables up to Alembic head `c081cbac5730`.
