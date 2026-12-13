@@ -185,6 +185,30 @@ class DeterministicPolicyEvaluator(BasePolicyEvaluator):
                 violated_rules.append("DENY_TAINTED_PROVENANCE")
                 details.append("Direct UNTRUSTED_EXTERNAL input lacks VERIFIED_INTERNAL validation")
 
+        # V7 Milestone 5 additive least-privilege policy synthesis constraints (optional keys)
+        for denied_pair in policy_def.get("denied_action_resources", []):
+            if denied_pair.get("action") == req.action and resource_pattern_covers(
+                str(denied_pair.get("resource_prefix", "")), req.resource
+            ):
+                violated_rules.append("DENY_SYNTHESIZED_LEAST_PRIVILEGE")
+                details.append(
+                    f"Action '{req.action}' on '{req.resource}' blocked by synthesized rule "
+                    f"({denied_pair.get('resource_prefix')})"
+                )
+
+        role_bounds = policy_def.get("role_least_privilege_scopes", {}).get(agent.role_type)
+        if role_bounds:
+            allowed_actions_bound = role_bounds.get("allowed_actions")
+            if allowed_actions_bound is not None and req.action not in set(allowed_actions_bound):
+                violated_rules.append("DENY_SYNTHESIZED_ROLE_ACTION_BOUND")
+                details.append(f"Role '{agent.role_type}' action '{req.action}' exceeds synthesized least-privilege actions")
+            allowed_res_bound = role_bounds.get("allowed_resource_prefixes")
+            if allowed_res_bound is not None and not any(
+                resource_pattern_covers(str(p), req.resource) for p in allowed_res_bound
+            ):
+                violated_rules.append("DENY_SYNTHESIZED_ROLE_RESOURCE_BOUND")
+                details.append(f"Role '{agent.role_type}' resource '{req.resource}' exceeds synthesized resource prefix bound")
+
         policy_ms = (time.perf_counter() - t_pol0) * 1000.0
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         stage_ms = {

@@ -584,6 +584,70 @@ class WitnessRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
 
 
+class PolicySynthesisRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 5: Counterexample-guided least-privilege policy synthesis batch run."""
+
+    __tablename__ = "policy_synthesis_runs"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_policy_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("policies.id"), nullable=True)
+    trace_count_analyzed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    benign_trace_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    adversarial_trace_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    formal_counterexamples_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    candidate_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class PolicyCandidate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 5: Synthesized least-privilege policy candidate awaiting human review."""
+
+    __tablename__ = "policy_candidates"
+
+    synthesis_run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("policy_synthesis_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    base_policy_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("policies.id"), nullable=True)
+    candidate_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    strategy_tag: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    rule_delta_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    synthesized_policy_definition: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    provenance_explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    attack_containment_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    benign_pass_rate: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    false_block_risk_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    policy_coverage_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    weakens_security: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="PENDING_HUMAN_REVIEW", nullable=False, index=True)
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    activated_policy_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    rollback_policy_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PolicyCandidateEvidence(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 5: Provenance link between synthesized policy candidates and observed traces."""
+
+    __tablename__ = "policy_candidate_evidence"
+
+    candidate_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("policy_candidates.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    evidence_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    impact_verdict: Mapped[str] = mapped_column(String(64), nullable=False)
+    trace_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 

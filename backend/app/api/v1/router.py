@@ -24,6 +24,7 @@ from app.api.v1 import (
     mcp,
     metrics,
     policies,
+    policy_synthesis,
     provenance,
     rag,
     stream,
@@ -58,3 +59,4 @@ api_router.include_router(analytics.router)
 api_router.include_router(assurance.router)
 api_router.include_router(compositional.router)
 api_router.include_router(transparency.router)
+api_router.include_router(policy_synthesis.router)
