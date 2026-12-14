@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from app.assurance.conformance import ConformanceEngine
 from app.assurance.manifest import AssuranceOrchestrator
-from app.core.authz import require_role
+from app.core.authz import CurrentActor, get_current_actor, require_role
 from formal.model_checker import write_verification_results
 
 router = APIRouter(tags=["assurance-v6"])
@@ -94,12 +94,12 @@ class AssuranceRunRequest(BaseModel):
 
 
 @router.get("/assurance/status")
-def get_assurance_status() -> dict[str, Any]:
+def get_assurance_status(_actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     return AssuranceOrchestrator(_REPO_ROOT).get_status()
 
 
 @router.get("/assurance/controls")
-def get_assurance_controls() -> dict[str, Any]:
+def get_assurance_controls(_actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     return ConformanceEngine(_REPO_ROOT).evaluate()
 
 
@@ -115,7 +115,7 @@ def run_assurance_pipeline(
 
 
 @router.get("/assurance/runs/{run_id}")
-def get_assurance_run(run_id: str) -> dict[str, Any]:
+def get_assurance_run(run_id: str, _actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     run = AssuranceOrchestrator(_REPO_ROOT).get_run(run_id)
     if not run:
         raise HTTPException(status_code=404, detail=f"Assurance run '{run_id}' not found")
@@ -123,7 +123,7 @@ def get_assurance_run(run_id: str) -> dict[str, Any]:
 
 
 @router.get("/assurance/runs/{run_id}/evidence")
-def get_assurance_run_evidence(run_id: str) -> dict[str, Any]:
+def get_assurance_run_evidence(run_id: str, _actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     orch = AssuranceOrchestrator(_REPO_ROOT)
     run = orch.get_run(run_id)
     if not run:
@@ -148,7 +148,7 @@ def get_assurance_run_evidence(run_id: str) -> dict[str, Any]:
 
 
 @router.get("/formal/models")
-def list_formal_models() -> dict[str, Any]:
+def list_formal_models(_actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     models = []
     for m in FORMAL_MODEL_CATALOG:
         spec_file = _REPO_ROOT / m["tla_spec_path"]
@@ -163,7 +163,10 @@ def list_formal_models() -> dict[str, Any]:
 
 
 @router.get("/formal/results")
-def get_formal_verification_results(refresh: bool = False) -> dict[str, Any]:
+def get_formal_verification_results(
+    refresh: bool = False,
+    _actor: CurrentActor = Depends(get_current_actor),
+) -> dict[str, Any]:
     results_path = _REPO_ROOT / "formal" / "verification_results.json"
     if refresh or not results_path.exists():
         return write_verification_results(results_path)
@@ -171,12 +174,12 @@ def get_formal_verification_results(refresh: bool = False) -> dict[str, Any]:
 
 
 @router.get("/conformance/controls")
-def get_conformance_controls() -> dict[str, Any]:
+def get_conformance_controls(_actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     return ConformanceEngine(_REPO_ROOT).evaluate()
 
 
 @router.get("/regressions/history")
-def get_regression_history() -> dict[str, Any]:
+def get_regression_history(_actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     orch = AssuranceOrchestrator(_REPO_ROOT)
     history = orch.get_regression_history()
     status = orch.get_status()
@@ -190,7 +193,7 @@ def get_regression_history() -> dict[str, Any]:
 
 
 @router.get("/research/experiments")
-def get_v6_research_experiments() -> dict[str, Any]:
+def get_v6_research_experiments(_actor: CurrentActor = Depends(get_current_actor)) -> dict[str, Any]:
     eval_path = _REPO_ROOT / "research" / "results" / "v6_assurance_eval.json"
     if not eval_path.exists():
         return {

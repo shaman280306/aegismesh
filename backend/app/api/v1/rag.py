@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role, require_scope
-from app.core.exceptions import TenantIsolationError
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role, require_scope
 from app.database.session import get_db
+from app.identity.service import IdentityService
 from app.rag.service import SecureRagService
+from app.tasks.service import TaskService
 
 router = APIRouter(prefix="/rag", tags=["rag"])
 
@@ -41,8 +42,7 @@ def ingest_document(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant document ingestion denied")
+    assert_org_access(actor, body.organization_id)
     doc = SecureRagService.ingest_document(
         db=db,
         organization_id=body.organization_id,
@@ -64,12 +64,22 @@ def ingest_document(
 
 
 @router.post("/documents/bootstrap")
-def bootstrap_corpus(body: BootstrapCorpusRequest, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def bootstrap_corpus(
+    body: BootstrapCorpusRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, body.organization_id)
     return SecureRagService.bootstrap_default_corpus(db, body.organization_id)
 
 
 @router.get("/documents")
-def list_documents(organization_id: str = Query(...), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_documents(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     return SecureRagService.list_documents(db, organization_id)
 
 
@@ -80,8 +90,7 @@ def quarantine_document(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
-        raise TenantIsolationError("Cross-tenant quarantine denied")
+    assert_org_access(actor, organization_id)
     doc = SecureRagService.quarantine_document(db, organization_id, document_id)
     return {
         "id": doc.id,
@@ -96,8 +105,11 @@ def query_knowledge(
     actor: CurrentActor = Depends(require_scope("rag:query")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.auth_type == "api_key" and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant RAG query denied")
+    assert_org_access(actor, body.organization_id)
+    if body.task_id:
+        TaskService.get_task(db, body.organization_id, body.task_id)
+    if body.agent_id:
+        IdentityService.get_agent(db, body.organization_id, body.agent_id)
     return SecureRagService.query_knowledge(
         db=db,
         organization_id=body.organization_id,

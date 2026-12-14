@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor
+
 from app.database.models import (
     A2AMessage,
     EffectRecord,
@@ -96,7 +98,12 @@ def compute_owasp_posture(db: Session, organization_id: str) -> list[dict[str, A
 
 
 @router.get("/posture")
-def get_owasp_posture(organization_id: str = Query(...), db: Session = Depends(get_db)) -> dict[str, Any]:
+def get_owasp_posture(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     return {
         "organization_id": organization_id,
         "matrix": compute_owasp_posture(db, organization_id),
@@ -162,8 +169,10 @@ async def stream_events(
     request: Request,
     organization_id: str = Query(...),
     once: bool = Query(default=False),
+    actor: CurrentActor = Depends(get_current_actor),
 ):
     """Server-Sent Events (SSE) stream pushing live decisions, alerts, effects, and heartbeats."""
+    org_id = assert_org_access(actor, organization_id)
 
     async def event_generator():
         seen_ids: set[str] = set()
@@ -171,10 +180,10 @@ async def stream_events(
 
         db = SessionLocal()
         try:
-            initial = _latest_events_snapshot(db, organization_id, limit=12)
+            initial = _latest_events_snapshot(db, org_id, limit=12)
             for item in initial:
                 seen_ids.add(item["id"])
-            posture = compute_owasp_posture(db, organization_id)
+            posture = compute_owasp_posture(db, org_id)
         finally:
             db.close()
 
@@ -198,12 +207,12 @@ async def stream_events(
 
             db = SessionLocal()
             try:
-                latest = _latest_events_snapshot(db, organization_id, limit=10)
+                latest = _latest_events_snapshot(db, org_id, limit=10)
                 fresh = [item for item in latest if item["id"] not in seen_ids]
                 for item in fresh:
                     seen_ids.add(item["id"])
                 if fresh:
-                    posture = compute_owasp_posture(db, organization_id)
+                    posture = compute_owasp_posture(db, org_id)
                     payload = {
                         "type": "update",
                         "timestamp": datetime.now(timezone.utc).isoformat(),

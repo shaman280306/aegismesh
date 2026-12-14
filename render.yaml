@@ -12,6 +12,10 @@ services:
         value: production
       - key: DEBUG
         value: "false"
+      - key: REQUIRE_AUTH
+        value: "true"
+      - key: AUTO_SEED_DEMO
+        value: "false"
       - key: PYTHONPATH
         value: .
       - key: DATABASE_URL
@@ -21,8 +25,8 @@ services:
       - key: FRONTEND_URL
         sync: false
       - key: CORS_ORIGINS
-        value: http://localhost:3000,http://127.0.0.1:3000
+        sync: false
       - key: CORS_ORIGIN_REGEX
-        value: https://.*\.vercel\.app
+        value: ""
       - key: GROQ_API_KEY
         sync: false

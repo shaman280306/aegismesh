@@ -32,8 +32,13 @@ flowchart LR
 3. **Counterexample-Guided Policy Synthesis (`backend/app/policy_synthesis/`, V7):** Extracts least-privilege role/resource bounds from historical traces and formal counterexamples while enforcing strict non-weakening invariants, mandatory human approval, and version rollback.
 4. **Real MCP Interop & Red/Blue Security Arena (`integrations/mcp/stdio_server.py`, `backend/app/mcp/transport.py`, `backend/app/arena/`, V7):** Genuine newline-delimited `stdio` subprocess transport, Streamable HTTP/SSE gateway with correlation replay/timeout guards, and 8 reproducible synthetic Red/Blue scenarios (`8/8` contained under `AEGISMESH_FULL`).
 5. **Bright-First Spatial 3D Console (`frontend/`, V7):** Pearl-White / Ice-Blue / Electric-Blue / Cyan / Indigo spatial default theme with secondary Dark mode toggle, lazy-loaded Three.js 3D graph/tree views with 2D fallbacks, and 32 compiled Next.js routes including `/compositional`, `/transparency`, `/policy-synthesis`, and `/arena`.
-6. **Formal Specifications, Property Tests & V6 Assurance (`formal/`, `backend/app/assurance/`, V6):** Seven bounded TLA+ models (`5` V6 + `2` V7: `CompositionalMonitor`, `MerkleTransparency`) verified (`11,707` states, `40,680` transitions), Hypothesis property checks (`PROP-01`..`PROP-10`), OWASP AISVS 1.0 conformance adapter, AST mutation testing, and staleness manifest invalidation.
+6. **Formal Specifications, Property Tests & V6/V7 Assurance (`formal/`, `backend/app/assurance/`):** Five V6 bounded TLA+ models (`9,079` Python BFS states) + two V7 TLA+ specifications (`CompositionalMonitor.tla`: `739,477,130` generated / `7,700,383` distinct TLC states across 5 safety invariants; `MerkleTransparency.tla`: `11,464,491` generated / `3,501,631` distinct TLC states across 6 safety invariants + 3 action properties; finite abstractions with symbolic crypto — see `docs/V7_LIMITATIONS.md`), Hypothesis property checks (`PROP-01`..`PROP-10`), OWASP AISVS 1.0 conformance adapter, AST mutation testing, and staleness manifest invalidation.
 7. **AES-256-GCM Envelope KMS, Forensics & Zero-Trust Gateways (`V1–V5`):** HKDF-SHA256 + AES-256-GCM multi-version key rotation, Time-Travel What-If Forensics (`/forensics`), 120-case Fuzzer, OTel/Prometheus `/metrics`, Compliance Packs (`/compliance`), Secure RAG (`/knowledge`), A2A Mesh (`/mesh`), MCP Proxy (`/mcp`), and HITL Approvals (`/approvals`).
+
+### Security Model & Deployment Posture
+- **Authentication & Tenant Isolation:** Control-plane routes enforce JWT Bearer or `am_live_` API-key authentication (`REQUIRE_AUTH=true` mandatory in `APP_ENV=production`) with role guards (`OWNER`, `ADMIN`, `RESEARCHER`, `VIEWER`) and strict `organization_id` tenant binding. Adding users to an existing organization requires authenticated `OWNER`/`ADMIN` credentials.
+- **Production Fail-Closed Startup:** `APP_ENV=production` rejects `DEBUG=true`, `REQUIRE_AUTH=false`, `AUTO_SEED_DEMO=true`, default/short `AEGIS_SECRET_KEY`, and wildcard CORS patterns (`*` or `*.vercel.app`).
+- **SSRF Containment:** Outbound LLM (`integrations/llm_agent/runner.py`) and `RemoteWitnessClient` connections enforce `validate_outbound_url` (blocking loopback, private, link-local, and cloud metadata endpoints, disallowing userinfo, and disabling HTTP redirects).
 
 ---
 
@@ -53,7 +58,7 @@ npm run dev
 
 ## Verification & Reproducible Research
 ```powershell
-# Complete pytest suite (V1-V7: 81 tests across unit, API, property, formal, MCP & Arena)
+# Complete pytest suite (V1-V7 + Phase 5 security regressions: 86 tests)
 cd backend && .\.venv\Scripts\pytest.exe -v
 
 # Bounded formal model verification & reproducible V6/V7 evaluations
@@ -61,7 +66,7 @@ cd backend && .\.venv\Scripts\pytest.exe -v
 .\backend\.venv\Scripts\python.exe formal\v7\v7_model_checker.py
 .\backend\.venv\Scripts\python.exe research\v7_eval.py --scaling-leaves 250
 
-# Typecheck & build frontend (32 routes)
+# Typecheck & build frontend (run `npm install --legacy-peer-deps` first on clean clone)
 cd frontend && npx tsc --noEmit && npm run build
 
 # Real MCP stdio subprocess server
@@ -70,3 +75,6 @@ cd frontend && npx tsc --noEmit && npm run build
 # Generate 250-trial JSON, IEEE booktabs LaTeX, and Markdown summary
 python research/generate_paper_artifacts.py --trials 250 --seed 42
 ```
+
+## License
+Licensed under the **Apache License, Version 2.0** (`SPDX-License-Identifier: Apache-2.0`), Copyright 2026 Shaman Sharma. See [LICENSE](LICENSE) for complete terms.

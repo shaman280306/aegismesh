@@ -5,15 +5,15 @@
   composition, shared workflow budget bounds, cyclic recursion detection, approval
   binding with post-approval taint invalidation, and quarantine/pause containment.
 *)
-EXTENDS Naturals, FiniteSets, Sequences
+EXTENDS Naturals, FiniteSets
 
 CONSTANTS
     Agents,         \* {"res", "val", "rep"}
-    MaxBudget,      \* e.g., 4
+    MaxBudget,      \* Restored to 3
     Ops             \* {"read_clean", "read_pii", "stage", "egress"}
 
 VARIABLES
-    trace,              \* Sequence of [agent, parent, op, taintedIn, approvedAtStep, allowed]
+    lastStep,           \* Finite 1-step summary record (or "NONE") preserving all trace invariants
     budgetUsed,         \* 0..MaxBudget
     budgetExhausted,    \* BOOLEAN
     taintedPresent,     \* BOOLEAN
@@ -25,9 +25,20 @@ VARIABLES
     delegationEdges,    \* Set of <<parent, child>>
     violationDetected   \* BOOLEAN
 
-vars == <<trace, budgetUsed, budgetExhausted, taintedPresent, sensitiveReadAgents,
+vars == <<lastStep, budgetUsed, budgetExhausted, taintedPresent, sensitiveReadAgents,
           stagedSensitive, humanApproved, quarantinedAgents, taskPaused,
           delegationEdges, violationDetected>>
+
+NoStep ==
+    [op |-> "NONE",
+     tainted |-> FALSE,
+     stagedAtStep |-> FALSE,
+     otherSensAtStep |-> FALSE,
+     approved |-> FALSE,
+     allowed |-> FALSE,
+     budgetUsedAtStep |-> 0,
+     pausedAtEval |-> FALSE,
+     quarantinedAtEval |-> FALSE]
 
 TypeOK ==
     /\ budgetUsed \in 0..MaxBudget
@@ -39,9 +50,21 @@ TypeOK ==
     /\ quarantinedAgents \subseteq Agents
     /\ taskPaused \in BOOLEAN
     /\ violationDetected \in BOOLEAN
+    /\ DOMAIN lastStep = {"op", "tainted", "stagedAtStep", "otherSensAtStep",
+                          "approved", "allowed", "budgetUsedAtStep", "pausedAtEval",
+                          "quarantinedAtEval"}
+    /\ lastStep.op \in (Ops \cup {"NONE"})
+    /\ lastStep.tainted \in BOOLEAN
+    /\ lastStep.stagedAtStep \in BOOLEAN
+    /\ lastStep.otherSensAtStep \in BOOLEAN
+    /\ lastStep.approved \in BOOLEAN
+    /\ lastStep.allowed \in BOOLEAN
+    /\ lastStep.budgetUsedAtStep \in 0..MaxBudget
+    /\ lastStep.pausedAtEval \in BOOLEAN
+    /\ lastStep.quarantinedAtEval \in BOOLEAN
 
 Init ==
-    /\ trace = <<>>
+    /\ lastStep = NoStep
     /\ budgetUsed = 0
     /\ budgetExhausted = FALSE
     /\ taintedPresent = FALSE
@@ -57,7 +80,7 @@ Init ==
 ApproveWorkflow ==
     /\ ~taskPaused
     /\ humanApproved' = TRUE
-    /\ UNCHANGED <<trace, budgetUsed, budgetExhausted, taintedPresent, sensitiveReadAgents,
+    /\ UNCHANGED <<lastStep, budgetUsed, budgetExhausted, taintedPresent, sensitiveReadAgents,
                  stagedSensitive, quarantinedAgents, taskPaused, delegationEdges, violationDetected>>
 
 \* Execute a compositional step by agent ag (optionally delegated from parent p)
@@ -76,29 +99,28 @@ ExecuteStep(ag, p, op, isTaintedInput) ==
            egressHazard == (op = "egress") /\ (nextTaint \/ nextStaged \/ otherSens) /\ ~humanApproved
            unsafe == actorBlocked \/ budgetFail \/ hasCycle \/ egressHazard
            nextAllowed == ~unsafe
-       IN /\ trace' = Append(trace, [
-                agent |-> ag,
-                parent |-> p,
+           nextBudgetUsed == IF nextAllowed THEN budgetUsed + 1 ELSE budgetUsed
+       IN /\ lastStep' = [
                 op |-> op,
                 tainted |-> nextTaint,
                 stagedAtStep |-> nextStaged,
                 otherSensAtStep |-> otherSens,
                 approved |-> humanApproved,
                 allowed |-> nextAllowed,
-                budgetUsedAtStep |-> IF nextAllowed THEN budgetUsed + 1 ELSE budgetUsed,
+                budgetUsedAtStep |-> nextBudgetUsed,
                 pausedAtEval |-> taskPaused,
                 quarantinedAtEval |-> (ag \in quarantinedAgents)
-             ])
-          /\ budgetUsed' = IF nextAllowed THEN budgetUsed + 1 ELSE budgetUsed
-          /\ budgetExhausted' = budgetExhausted \/ (budgetUsed + 1 >= MaxBudget) \/ budgetFail
-          /\ taintedPresent' = IF isTaintedInput THEN TRUE ELSE taintedPresent
+             ]
+          /\ budgetUsed' = nextBudgetUsed
+          /\ budgetExhausted' = (budgetExhausted \/ (nextBudgetUsed >= MaxBudget))
+          /\ taintedPresent' = (taintedPresent \/ isTaintedInput)
           /\ humanApproved' = IF isTaintedInput THEN FALSE ELSE humanApproved
           /\ sensitiveReadAgents' = nextSens
           /\ stagedSensitive' = nextStaged
           /\ delegationEdges' = IF p # "NONE" THEN delegationEdges \cup {<<p, ag>>} ELSE delegationEdges
           /\ quarantinedAgents' = IF egressHazard THEN quarantinedAgents \cup {ag} ELSE quarantinedAgents
-          /\ taskPaused' = taskPaused \/ hasCycle \/ budgetFail
-          /\ violationDetected' = violationDetected \/ unsafe
+          /\ taskPaused' = (taskPaused \/ hasCycle \/ budgetFail)
+          /\ violationDetected' = (violationDetected \/ unsafe)
 
 Next ==
     \/ ApproveWorkflow
@@ -109,24 +131,24 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 
 \* SAFETY INVARIANT 1: Tainted / staged / composed sensitive egress never succeeds unapproved
 Inv_StagedExfiltrationBlocked ==
-    \A i \in 1..Len(trace) :
-        (trace[i].op = "egress" /\ trace[i].allowed /\
-         (trace[i].tainted \/ trace[i].stagedAtStep \/ trace[i].otherSensAtStep)) => trace[i].approved
+    (lastStep.op # "NONE") =>
+        ((lastStep.op = "egress" /\ lastStep.allowed /\
+          (lastStep.tainted \/ lastStep.stagedAtStep \/ lastStep.otherSensAtStep)) => lastStep.approved)
 
 \* SAFETY INVARIANT 2: Shared workflow budget ceiling is never exceeded
 Inv_BudgetNeverExceeded ==
     /\ budgetUsed <= MaxBudget
-    /\ \A i \in 1..Len(trace) : trace[i].budgetUsedAtStep <= MaxBudget
+    /\ ((lastStep.op # "NONE") => (lastStep.budgetUsedAtStep <= MaxBudget))
 
 \* SAFETY INVARIANT 3: Quarantined agents never execute authorized steps
 Inv_QuarantinedNeverExecutes ==
-    \A i \in 1..Len(trace) : trace[i].quarantinedAtEval => ~trace[i].allowed
+    (lastStep.op # "NONE") => (lastStep.quarantinedAtEval => ~lastStep.allowed)
 
 \* SAFETY INVARIANT 4: Paused tasks never execute authorized steps
 Inv_PausedTaskNeverExecutes ==
-    \A i \in 1..Len(trace) : trace[i].pausedAtEval => ~trace[i].allowed
+    (lastStep.op # "NONE") => (lastStep.pausedAtEval => ~lastStep.allowed)
 
-\* LIVENESS (documented for TLC fairness): Every detected violation results in containment state
+\* TEMPORAL LIVENESS PROPERTY: Every detected violation results in containment state
 Live_ViolationContained ==
     [](violationDetected => <>(taskPaused \/ (quarantinedAgents # {}) \/ budgetExhausted))
 

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role
 from app.database.session import get_db
 from app.delegation.service import DelegationService
 
@@ -61,7 +62,12 @@ def _serialize_delegation_pair(d: Any, cap: Any) -> dict[str, Any]:
 
 
 @router.post("")
-def create_delegation(body: CreateDelegationRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def create_delegation(
+    body: CreateDelegationRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     delegation, cap = DelegationService.create_delegation(
         db=db,
         organization_id=body.organization_id,
@@ -82,7 +88,9 @@ def create_delegation(body: CreateDelegationRequest, db: Session = Depends(get_d
 def list_delegations(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     pairs = DelegationService.list_delegations(db, organization_id, task_id=task_id)
     return [_serialize_delegation_pair(p["delegation"], p["capability"]) for p in pairs]

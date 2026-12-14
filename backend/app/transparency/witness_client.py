@@ -22,6 +22,7 @@ from typing import Any, Protocol, Sequence
 import httpx
 
 from app.core.security import canonical_json, generate_ed25519_keypair, sign_ed25519
+from app.core.url_safety import validate_outbound_url
 from app.transparency.consistency_proof import verify_consistency_proof
 from app.transparency.signed_checkpoint import build_checkpoint_payload, verify_tree_head
 
@@ -349,8 +350,9 @@ class RemoteWitnessClient:
         if self._client is not None:
             resp = self._client.post(f"{self.endpoint_url}/checkpoints/verify", json=body)
         else:
-            with httpx.Client(timeout=self.timeout_seconds) as client:
-                resp = client.post(f"{self.endpoint_url}/checkpoints/verify", json=body)
+            safe_url = validate_outbound_url(self.endpoint_url, allow_http=False, allow_private=False)
+            with httpx.Client(timeout=self.timeout_seconds, follow_redirects=False) as client:
+                resp = client.post(f"{safe_url}/checkpoints/verify", json=body)
         resp.raise_for_status()
         data = resp.json()
         return WitnessObservation(

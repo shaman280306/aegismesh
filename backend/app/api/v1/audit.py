@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.audit.service import HashChainService
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor
+from app.core.config import get_settings
 from app.database.models import EffectRecord, ExecutionEvent, PolicyDecision, ProvenanceEvent
 from app.database.session import get_db
 
@@ -17,8 +19,10 @@ def query_audit_ledger(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     dec_q = db.query(PolicyDecision).filter(PolicyDecision.organization_id == organization_id)
     exec_q = db.query(ExecutionEvent).filter(ExecutionEvent.organization_id == organization_id)
     eff_q = db.query(EffectRecord).filter(EffectRecord.organization_id == organization_id)
@@ -106,6 +110,12 @@ def query_audit_ledger(
 @router.get("/verify-integrity")
 def verify_audit_integrity(
     organization_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return HashChainService.verify_all_chains(db, organization_id=organization_id)
+    target_org = organization_id
+    if target_org is not None:
+        target_org = assert_org_access(actor, target_org)
+    elif actor.authenticated_via_jwt or actor.auth_type == "api_key" or get_settings().require_auth:
+        target_org = actor.organization_id
+    return HashChainService.verify_all_chains(db, organization_id=target_org)

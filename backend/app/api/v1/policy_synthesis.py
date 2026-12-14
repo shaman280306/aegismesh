@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role
+from app.core.authz import CurrentActor, assert_org_access, require_role
 from app.database.session import get_db
 from app.policy_synthesis.policy_candidate import PolicySynthesisService
 from app.policy_synthesis.synthesis_report import build_synthesis_report
@@ -32,7 +32,7 @@ def run_policy_synthesis(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = req.organization_id or actor.organization_id
+    org_id = assert_org_access(actor, req.organization_id)
     res = PolicySynthesisService.run_synthesis(
         db,
         organization_id=org_id,
@@ -51,7 +51,7 @@ def list_synthesis_runs(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return PolicySynthesisService.list_runs(db, organization_id=org_id)
 
 
@@ -61,7 +61,7 @@ def list_synthesis_candidates(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return PolicySynthesisService.list_candidates(db, organization_id=org_id)
 
 
@@ -72,7 +72,7 @@ def get_synthesis_candidate(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return PolicySynthesisService.get_candidate_detail(db, organization_id=org_id, candidate_id=candidate_id)
 
 
@@ -84,7 +84,7 @@ def approve_synthesis_candidate(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return PolicySynthesisService.approve_and_activate(
         db,
         organization_id=org_id,
@@ -102,7 +102,7 @@ def reject_synthesis_candidate(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return PolicySynthesisService.reject_candidate(
         db,
         organization_id=org_id,
@@ -120,7 +120,7 @@ def rollback_synthesis_candidate(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return PolicySynthesisService.rollback_candidate(
         db,
         organization_id=org_id,

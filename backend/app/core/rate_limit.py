@@ -11,10 +11,20 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.config import get_settings
 
 RATE_LIMITED_PATHS = (
+    "/api/v1/auth/login",
+    "/api/v1/auth/register",
     "/api/v1/authorize",
     "/api/v1/executions",
     "/api/v1/mcp/rpc",
+    "/api/v1/mcp/streamable",
     "/api/v1/experiments",
+    "/api/v1/rag",
+    "/api/v1/a2a",
+    "/api/v1/agents",
+    "/api/v1/lab",
+    "/api/v1/arena",
+    "/api/v1/policy-synthesis",
+    "/api/v1/transparency",
 )
 
 
@@ -25,9 +35,10 @@ class _Bucket:
 
 
 class TokenBucketRateLimiter:
-    def __init__(self, capacity: int = 120, refill_per_sec: float = 20.0):
+    def __init__(self, capacity: int = 120, refill_per_sec: float = 20.0, max_buckets: int = 4096):
         self.capacity = float(capacity)
         self.refill_per_sec = float(refill_per_sec)
+        self.max_buckets = int(max_buckets)
         self._lock = threading.Lock()
         self._buckets: dict[str, _Bucket] = {}
 
@@ -42,6 +53,10 @@ class TokenBucketRateLimiter:
     def allow(self, key: str) -> tuple[bool, int]:
         now = time.monotonic()
         with self._lock:
+            if len(self._buckets) >= self.max_buckets and key not in self._buckets:
+                stale_keys = sorted(self._buckets.items(), key=lambda kv: kv[1].last_refill)[: max(1, self.max_buckets // 8)]
+                for sk, _ in stale_keys:
+                    self._buckets.pop(sk, None)
             bucket = self._buckets.get(key)
             if bucket is None:
                 bucket = _Bucket(tokens=self.capacity, last_refill=now)

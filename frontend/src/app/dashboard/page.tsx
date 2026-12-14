@@ -60,18 +60,15 @@ export default function DashboardPage() {
     void loadData();
   }, [loadData]);
 
-  // Live SSE EventSource subscription
+  // Live authenticated SSE stream subscription (uses fetch ReadableStream so Bearer token stays in headers)
   useEffect(() => {
     if (!workspace) return;
+    const controller = new AbortController();
     const url = `${API_BASE}/stream/events?organization_id=${encodeURIComponent(workspace.organization.id)}`;
-    const es = new EventSource(url);
 
-    es.onopen = () => setSseConnected(true);
-    es.onerror = () => setSseConnected(false);
-
-    const handlePayload = (ev: MessageEvent) => {
+    const handlePayload = (rawJson: string) => {
       try {
-        const data = JSON.parse(ev.data) as { events?: SseTelemetryEvent[]; posture?: OwaspPostureItem[] };
+        const data = JSON.parse(rawJson) as { events?: SseTelemetryEvent[]; posture?: OwaspPostureItem[] };
         if (data.events && data.events.length > 0) {
           setLiveEvents((prev) => {
             const seen = new Set(data.events!.map((x) => x.id));
@@ -84,10 +81,46 @@ export default function DashboardPage() {
       }
     };
 
-    es.addEventListener("snapshot", handlePayload);
-    es.addEventListener("telemetry", handlePayload);
+    void (async () => {
+      try {
+        const res = await fetch(url, {
+          headers: workspace.access_token ? { Authorization: `Bearer ${workspace.access_token}` } : undefined,
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!res.ok || !res.body) {
+          setSseConnected(false);
+          return;
+        }
+        setSseConnected(true);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            let eventName = "message";
+            const dataLines: string[] = [];
+            for (const line of frame.split("\n")) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+            }
+            if ((eventName === "snapshot" || eventName === "telemetry") && dataLines.length > 0) {
+              handlePayload(dataLines.join("\n"));
+            }
+          }
+        }
+      } catch {
+        if (!controller.signal.aborted) setSseConnected(false);
+      }
+    })();
+
     return () => {
-      es.close();
+      controller.abort();
       setSseConnected(false);
     };
   }, [workspace]);

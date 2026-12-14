@@ -7,10 +7,26 @@ from app.core.rate_limit import get_rate_limiter
 
 def test_jwt_register_login_and_rbac_enforcement(client: TestClient, demo_workspace: dict):
     org_id = demo_workspace["organization"]["id"]
+    owner_headers = {"Authorization": f"Bearer {demo_workspace['access_token']}"}
 
-    # Register VIEWER and ADMIN users in the same org
+    # Unauthenticated self-registration into an existing organization is rejected (P0-1)
+    unauth_owner_attempt = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "attacker-owner@aegismesh.local",
+            "full_name": "Unauthorized Escalator",
+            "password": "attacker-pass-123",
+            "organization_id": org_id,
+            "role": "OWNER",
+        },
+    )
+    assert unauth_owner_attempt.status_code == 403
+    assert unauth_owner_attempt.json()["error"] == "ORG_JOIN_REQUIRES_ADMIN"
+
+    # Authenticated OWNER registers VIEWER and ADMIN users in the same org
     viewer_reg = client.post(
         "/api/v1/auth/register",
+        headers=owner_headers,
         json={
             "email": "viewer@aegismesh.local",
             "full_name": "Audit Viewer",
@@ -24,6 +40,7 @@ def test_jwt_register_login_and_rbac_enforcement(client: TestClient, demo_worksp
 
     admin_reg = client.post(
         "/api/v1/auth/register",
+        headers=owner_headers,
         json={
             "email": "admin@aegismesh.local",
             "full_name": "SecOps Admin",

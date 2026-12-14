@@ -24,13 +24,11 @@ class CurrentActor:
     scopes: list[str] = field(default_factory=lambda: ["*"])
 
 
-def get_current_actor(
-    authorization: str | None = Header(default=None),
-    x_aegis_api_key: str | None = Header(default=None),
-    db: Session = Depends(get_db),
-) -> CurrentActor:
-    settings = get_settings()
-
+def _resolve_actor_from_headers(
+    authorization: str | None,
+    x_aegis_api_key: str | None,
+    db: Session,
+) -> CurrentActor | None:
     if x_aegis_api_key:
         key_row = ApiKeyService.verify_api_key(db, x_aegis_api_key.strip())
         creator = db.query(User).filter(User.id == key_row.created_by_user_id).first()
@@ -44,7 +42,9 @@ def get_current_actor(
             scopes=list(key_row.scopes or []),
         )
 
-    if authorization and authorization.startswith("Bearer "):
+    if authorization:
+        if not authorization.startswith("Bearer "):
+            raise AegisMeshError("Invalid Authorization header scheme", code="UNAUTHORIZED", status_code=401)
         token = authorization[7:].strip()
         try:
             claims = decode_access_token(token)
@@ -75,6 +75,27 @@ def get_current_actor(
             scopes=["*"],
         )
 
+    return None
+
+
+def get_optional_actor(
+    authorization: str | None = Header(default=None),
+    x_aegis_api_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> CurrentActor | None:
+    return _resolve_actor_from_headers(authorization, x_aegis_api_key, db)
+
+
+def get_current_actor(
+    authorization: str | None = Header(default=None),
+    x_aegis_api_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> CurrentActor:
+    settings = get_settings()
+    resolved = _resolve_actor_from_headers(authorization, x_aegis_api_key, db)
+    if resolved is not None:
+        return resolved
+
     if settings.require_auth:
         raise AegisMeshError("Missing Bearer token or X-Aegis-API-Key", code="UNAUTHORIZED", status_code=401)
 
@@ -102,6 +123,17 @@ def get_current_actor(
     )
 
 
+def assert_org_access(actor: CurrentActor, organization_id: str | None) -> str:
+    """Enforce tenant binding for authenticated JWT/API-key actors and return canonical org_id."""
+    if not organization_id:
+        if actor.organization_id:
+            return actor.organization_id
+        raise TenantIsolationError("organization_id is required")
+    if (actor.authenticated_via_jwt or actor.auth_type == "api_key") and actor.organization_id != organization_id:
+        raise TenantIsolationError("Cross-tenant access denied")
+    return organization_id
+
+
 def require_role(*allowed_roles: str):
     allowed = {r.upper() for r in allowed_roles}
 
@@ -112,7 +144,7 @@ def require_role(*allowed_roles: str):
                 code="RBAC_INSUFFICIENT_ROLE",
                 status_code=403,
             )
-        if actor.authenticated_via_jwt and actor.role.upper() not in allowed:
+        if (actor.authenticated_via_jwt or get_settings().require_auth) and actor.role.upper() not in allowed:
             raise AegisMeshError(
                 f"Role '{actor.role}' is not permitted; requires one of {sorted(allowed)}",
                 code="RBAC_INSUFFICIENT_ROLE",
@@ -123,7 +155,9 @@ def require_role(*allowed_roles: str):
     return dependency
 
 
-def require_scope(required_scope: str):
+def require_scope(required_scope: str, allowed_roles: tuple[str, ...] = ("OWNER", "ADMIN", "RESEARCHER")):
+    allowed = {r.upper() for r in allowed_roles}
+
     def dependency(actor: CurrentActor = Depends(get_current_actor)) -> CurrentActor:
         if actor.auth_type == "api_key":
             if "*" not in actor.scopes and required_scope not in actor.scopes:
@@ -132,6 +166,12 @@ def require_scope(required_scope: str):
                     code="API_KEY_SCOPE_DENIED",
                     status_code=403,
                 )
+        elif (actor.authenticated_via_jwt or get_settings().require_auth) and actor.role.upper() not in allowed:
+            raise AegisMeshError(
+                f"Role '{actor.role}' is not permitted; requires one of {sorted(allowed)}",
+                code="RBAC_INSUFFICIENT_ROLE",
+                status_code=403,
+            )
         return actor
 
     return dependency

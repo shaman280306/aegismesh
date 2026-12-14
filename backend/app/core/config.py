@@ -2,10 +2,11 @@
 
 from functools import lru_cache
 from pathlib import Path
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _ROOT_DIR = Path(__file__).resolve().parents[3]
+_DEFAULT_DEV_SECRET = "dev-local-ephemeral-secret-key-aegismesh-2026"
 
 
 def normalize_database_url(url: str) -> str:
@@ -31,9 +32,9 @@ class Settings(BaseSettings):
     uvicorn_workers: int = 1
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     frontend_url: str = ""
-    cors_origin_regex: str = r"https://.*\.vercel\.app"
+    cors_origin_regex: str = ""
 
-    aegis_secret_key: str = "dev-local-ephemeral-secret-key-aegismesh-2026"
+    aegis_secret_key: str = _DEFAULT_DEV_SECRET
     aegis_key_dir: str = str(_ROOT_DIR / "backend" / "runtime_keys")
     require_auth: bool = False
     auto_seed_demo: bool = True
@@ -57,6 +58,33 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_db_url(cls, value: str) -> str:
         return normalize_database_url(value)
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() in ("production", "prod")
+
+    @model_validator(mode="after")
+    def _validate_production_safety(self) -> "Settings":
+        if self.is_production:
+            if self.debug:
+                raise ValueError("DEBUG must be false when APP_ENV=production")
+            if not self.require_auth:
+                raise ValueError("REQUIRE_AUTH must be true when APP_ENV=production")
+            if self.auto_seed_demo:
+                raise ValueError("AUTO_SEED_DEMO must be false when APP_ENV=production")
+            if (
+                not self.aegis_secret_key
+                or self.aegis_secret_key == _DEFAULT_DEV_SECRET
+                or len(self.aegis_secret_key) < 32
+            ):
+                raise ValueError("AEGIS_SECRET_KEY must be an explicit >=32-character secret in production")
+            if "*" in [o.strip() for o in self.cors_origins.split(",") if o.strip()]:
+                raise ValueError("Wildcard '*' CORS origin is forbidden with credentials in production")
+            if self.cors_origin_regex and (
+                "*" in self.cors_origin_regex or "vercel.app" in self.cors_origin_regex.lower()
+            ):
+                raise ValueError("Broad wildcard CORS_ORIGIN_REGEX is forbidden in production; configure FRONTEND_URL")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

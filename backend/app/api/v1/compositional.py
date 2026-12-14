@@ -11,7 +11,7 @@ from app.compositional.budget_engine import WorkflowBudgetEngine
 from app.compositional.causal_trace import CausalTraceBuilder
 from app.compositional.invariant_registry import TemporalInvariantRegistry
 from app.compositional.monitor_runtime import CompositionalSecurityRuntime
-from app.core.authz import require_role
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role
 from app.database.models import BudgetConsumptionRecord, TemporalMonitorViolation, WorkflowBudgetPolicy
 from app.database.session import get_db
 
@@ -58,8 +58,9 @@ class BudgetPolicyUpsertRequest(BaseModel):
 def evaluate_compositional_event(
     payload: CompositionalEvaluateRequest,
     db: Session = Depends(get_db),
-    _actor=Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
 ) -> dict[str, Any]:
+    assert_org_access(actor, payload.organization_id)
     raw: dict[str, Any] = payload.model_dump(exclude={"strict_ordering", "budget_policy_id"}, exclude_none=True)
     return CompositionalSecurityRuntime.evaluate_step(
         db,
@@ -73,8 +74,10 @@ def evaluate_compositional_event(
 @router.get("/monitors")
 def list_temporal_monitors(
     organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     rules = TemporalInvariantRegistry.ensure_default_rules(db, organization_id)
     db.commit()
     return {
@@ -102,8 +105,10 @@ def list_compositional_violations(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
     severity: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     query = db.query(TemporalMonitorViolation).filter(TemporalMonitorViolation.organization_id == organization_id)
     if task_id:
         query = query.filter(TemporalMonitorViolation.task_id == task_id)
@@ -134,8 +139,10 @@ def list_compositional_violations(
 def get_compositional_task_trace(
     task_id: str,
     organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     return CausalTraceBuilder.build_task_trace(db, organization_id, task_id)
 
 
@@ -143,8 +150,10 @@ def get_compositional_task_trace(
 def list_workflow_budgets(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     WorkflowBudgetEngine.ensure_default_policy(db, organization_id)
     db.commit()
     policies = (
@@ -203,8 +212,9 @@ def list_workflow_budgets(
 def create_or_update_workflow_budget(
     payload: BudgetPolicyUpsertRequest,
     db: Session = Depends(get_db),
-    _actor=Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
 ) -> dict[str, Any]:
+    assert_org_access(actor, payload.organization_id)
     row = WorkflowBudgetEngine.upsert_policy(
         db,
         payload.organization_id,

@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, get_current_actor, require_role
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, get_optional_actor, require_role
+from app.core.config import get_settings
 from app.core.exceptions import AegisMeshError, TenantIsolationError
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database.models import Membership, Organization, User
@@ -38,8 +39,19 @@ class LoginRequest(BaseModel):
     organization_id: str | None = None
 
 
+def _ensure_demo_bootstrap_allowed() -> None:
+    settings = get_settings()
+    if settings.is_production or not settings.auto_seed_demo or settings.require_auth:
+        raise AegisMeshError(
+            "Demo bootstrap and passwordless demo sessions are disabled when REQUIRE_AUTH=true or in production",
+            code="DEMO_BOOTSTRAP_DISABLED",
+            status_code=403,
+        )
+
+
 @router.post("/bootstrap")
 def bootstrap_demo(body: BootstrapRequest | None = None, db: Session = Depends(get_db)) -> dict:
+    _ensure_demo_bootstrap_allowed()
     req = body or BootstrapRequest()
     return OrganizationService.bootstrap_demo_workspace(
         db=db,
@@ -53,11 +65,16 @@ def bootstrap_demo(body: BootstrapRequest | None = None, db: Session = Depends(g
 @router.post("/demo-session")
 def demo_session(db: Session = Depends(get_db)) -> dict:
     """One-click demo researcher/owner session for zero-friction local evaluation."""
+    _ensure_demo_bootstrap_allowed()
     return OrganizationService.bootstrap_demo_workspace(db=db)
 
 
 @router.post("/register")
-def register_user(body: RegisterUserRequest, db: Session = Depends(get_db)) -> dict:
+def register_user(
+    body: RegisterUserRequest,
+    actor: CurrentActor | None = Depends(get_optional_actor),
+    db: Session = Depends(get_db),
+) -> dict:
     role = body.role.upper()
     if role not in ("OWNER", "ADMIN", "RESEARCHER", "VIEWER"):
         raise AegisMeshError("Invalid role", code="INVALID_ROLE", status_code=400)
@@ -66,15 +83,36 @@ def register_user(body: RegisterUserRequest, db: Session = Depends(get_db)) -> d
     if existing:
         raise AegisMeshError("Email already registered", code="EMAIL_EXISTS", status_code=409)
 
+    target_org: Organization | None = None
     if body.organization_id:
-        org = OrganizationService.get_organization(db, body.organization_id)
+        target_org = OrganizationService.get_organization(db, body.organization_id)
     else:
-        org = db.query(Organization).filter(Organization.slug == body.org_slug).first()
-        if not org:
-            org = Organization(name=body.org_name, slug=body.org_slug)
-            db.add(org)
-            db.flush()
-            OrganizationService.ensure_default_policy(db, org.id)
+        target_org = db.query(Organization).filter(Organization.slug == body.org_slug).first()
+
+    if target_org is not None:
+        # Joining an existing organization requires an authenticated OWNER/ADMIN of that organization
+        if actor is None or actor.auth_type != "jwt":
+            raise AegisMeshError(
+                "Adding members to an existing organization requires authenticated OWNER or ADMIN credentials",
+                code="ORG_JOIN_REQUIRES_ADMIN",
+                status_code=403,
+            )
+        if actor.organization_id != target_org.id:
+            raise TenantIsolationError("Cross-tenant user registration denied")
+        if actor.role.upper() not in ("OWNER", "ADMIN"):
+            raise AegisMeshError(
+                "Only OWNER or ADMIN can add users to an existing organization",
+                code="RBAC_INSUFFICIENT_ROLE",
+                status_code=403,
+            )
+        if role == "OWNER" and actor.role.upper() != "OWNER":
+            raise AegisMeshError("Only an existing OWNER can provision another OWNER", code="RBAC_INSUFFICIENT_ROLE", status_code=403)
+        org = target_org
+    else:
+        org = Organization(name=body.org_name, slug=body.org_slug)
+        db.add(org)
+        db.flush()
+        OrganizationService.ensure_default_policy(db, org.id)
 
     user = User(
         email=body.email,
@@ -148,8 +186,7 @@ def create_api_key(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict:
-    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant API key creation denied")
+    assert_org_access(actor, body.organization_id)
     row, raw_key = ApiKeyService.create_api_key(
         db=db,
         organization_id=body.organization_id,
@@ -177,8 +214,7 @@ def list_api_keys(
     actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    if (actor.authenticated_via_jwt or actor.auth_type == "api_key") and actor.organization_id != organization_id:
-        raise TenantIsolationError("Cross-tenant API key listing denied")
+    assert_org_access(actor, organization_id)
     return ApiKeyService.list_api_keys(db, organization_id)
 
 
@@ -189,8 +225,7 @@ def revoke_api_key(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict:
-    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
-        raise TenantIsolationError("Cross-tenant API key revocation denied")
+    assert_org_access(actor, organization_id)
     row = ApiKeyService.revoke_api_key(db, organization_id, key_id)
     return {
         "id": row.id,

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.a2a.service import A2AMeshService
-from app.core.authz import CurrentActor, require_scope
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_scope
 from app.database.session import get_db
 
 router = APIRouter(prefix="/a2a", tags=["a2a"])
@@ -34,16 +34,22 @@ class WriteSharedMemoryRequest(BaseModel):
 
 
 @router.get("/cards")
-def get_agent_cards(organization_id: str = Query(...), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def get_agent_cards(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     return A2AMeshService.list_agent_cards(db, organization_id)
 
 
 @router.post("/send")
 def send_a2a_message(
     body: SendA2AMessageRequest,
-    _actor: CurrentActor = Depends(require_scope("a2a:send")),
+    actor: CurrentActor = Depends(require_scope("a2a:send")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     return A2AMeshService.send_message(
         db=db,
         organization_id=body.organization_id,
@@ -62,17 +68,20 @@ def send_a2a_message(
 def list_a2a_messages(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     return A2AMeshService.list_messages(db, organization_id, task_id=task_id)
 
 
 @router.post("/memory")
 def write_shared_memory(
     body: WriteSharedMemoryRequest,
-    _actor: CurrentActor = Depends(require_scope("memory:write")),
+    actor: CurrentActor = Depends(require_scope("memory:write")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     return A2AMeshService.write_shared_memory(
         db=db,
         organization_id=body.organization_id,
@@ -87,6 +96,8 @@ def write_shared_memory(
 def list_shared_memory(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     return A2AMeshService.list_shared_memory(db, organization_id, task_id=task_id)

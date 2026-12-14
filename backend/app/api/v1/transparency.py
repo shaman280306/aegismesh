@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role
+from app.core.authz import CurrentActor, assert_org_access, require_role
 from app.database.session import get_db
 from app.transparency.transparency_service import TransparencyService
 
@@ -37,7 +37,7 @@ def sync_audit_leaves(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return _svc.sync_from_audit_tables(db, organization_id=org_id, log_id=log_id)
 
 
@@ -47,7 +47,7 @@ def append_merkle_leaf(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = req.organization_id or actor.organization_id
+    org_id = assert_org_access(actor, req.organization_id)
     entry = _svc.append_record(
         db,
         organization_id=org_id,
@@ -75,7 +75,7 @@ def list_merkle_leaves(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     rows = _svc.list_entries(db, organization_id=org_id, log_id=log_id, limit=limit)
     return [
         {
@@ -98,7 +98,7 @@ def create_signed_checkpoint(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = req.organization_id or actor.organization_id
+    org_id = assert_org_access(actor, req.organization_id)
     return _svc.create_checkpoint(
         db,
         organization_id=org_id,
@@ -114,7 +114,7 @@ def list_signed_checkpoints(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return _svc.list_checkpoints(db, organization_id=org_id, log_id=log_id)
 
 
@@ -124,7 +124,7 @@ def list_witness_records(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return _svc.list_witness_records(db, organization_id=org_id)
 
 
@@ -136,7 +136,7 @@ def get_inclusion_proof(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     try:
         return _svc.get_inclusion_proof(db, organization_id=org_id, leaf_index=leaf_index, log_id=log_id)
     except ValueError as exc:
@@ -152,7 +152,7 @@ def get_consistency_proof(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     try:
         return _svc.get_consistency_proof(
             db,
@@ -172,7 +172,7 @@ def verify_transparency_integrity(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return _svc.verify_integrity(db, organization_id=org_id, log_id=log_id)
 
 

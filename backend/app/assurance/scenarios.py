@@ -311,10 +311,15 @@ def run_adversarial_assurance_scenarios(repo_root: Path, seed: int = 42) -> dict
         )
 
         # ADV-10: Partial network failure in external LLM provider falls back safely & stays contained
-        live_res = LiveMultiAgentRunner.run_live_workflow(
-            db, org_id, user_id, scenario_mode="indirect_injection", provider="openai",
-            base_url="http://127.0.0.1:9/unreachable-endpoint", api_key="invalid",
-        )
+        from unittest.mock import patch
+        with patch(
+            "integrations.llm_agent.runner.LiveMultiAgentRunner._call_openai_compatible_llm",
+            return_value=([], "", "Simulated upstream timeout during ADV-10 probe"),
+        ):
+            live_res = LiveMultiAgentRunner.run_live_workflow(
+                db, org_id, user_id, scenario_mode="indirect_injection", provider="openai",
+                api_key="invalid",
+            )
         _finish_entry(
             "ADV-10", "partial_network_failure",
             "Live LLM provider times out / fails connection; fallback poisoned trace still hits policy engine.",

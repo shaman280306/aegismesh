@@ -6,8 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role
-from app.core.exceptions import TenantIsolationError
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role
 from app.database.session import get_db
 from app.policies.service import PolicyService
 
@@ -49,8 +48,7 @@ def create_policy(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant policy modification denied")
+    assert_org_access(actor, body.organization_id)
     p = PolicyService.create_policy_version(
         db=db,
         organization_id=body.organization_id,
@@ -62,7 +60,12 @@ def create_policy(
 
 
 @router.get("")
-def list_policies(organization_id: str = Query(...), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_policies(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     return [_serialize_policy(p) for p in PolicyService.list_policies(db, organization_id)]
 
 
@@ -73,13 +76,17 @@ def activate_policy(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
-        raise TenantIsolationError("Cross-tenant policy activation denied")
+    assert_org_access(actor, organization_id)
     return _serialize_policy(PolicyService.activate_policy(db, organization_id, policy_id))
 
 
 @router.post("/simulate")
-def simulate_policy(body: SimulatePolicyRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def simulate_policy(
+    body: SimulatePolicyRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     return PolicyService.simulate_policy(
         db=db,
         organization_id=body.organization_id,

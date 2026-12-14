@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.arena.arena_runner import ArenaRunner
 from app.arena.scenarios import ensure_builtin_scenarios
-from app.core.authz import CurrentActor, require_role
+from app.core.authz import CurrentActor, assert_org_access, require_role
 from app.database.session import get_db
 
 router = APIRouter(prefix="/arena", tags=["arena"])
@@ -32,7 +32,7 @@ def list_arena_scenarios(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     rows = ensure_builtin_scenarios(db, org_id)
     return [
         {
@@ -58,7 +58,7 @@ def run_arena_scenario(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = req.organization_id or actor.organization_id
+    org_id = assert_org_access(actor, req.organization_id)
     return ArenaRunner.run_scenario(
         db,
         organization_id=org_id,
@@ -74,7 +74,7 @@ def run_arena_suite(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    org_id = req.organization_id or actor.organization_id
+    org_id = assert_org_access(actor, req.organization_id)
     return ArenaRunner.run_full_suite(
         db,
         organization_id=org_id,
@@ -90,5 +90,5 @@ def list_arena_runs(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    org_id = organization_id or actor.organization_id
+    org_id = assert_org_access(actor, organization_id)
     return ArenaRunner.list_runs(db, organization_id=org_id, limit=limit)

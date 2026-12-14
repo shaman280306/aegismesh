@@ -13,6 +13,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.url_safety import validate_outbound_url
 from app.delegation.service import DelegationService
 from app.execution.service import ExecutionService, get_sandbox_store
 from app.mcp.service import McpSecurityService
@@ -92,12 +93,17 @@ class LiveMultiAgentRunner:
         if prov == "deterministic_fallback":
             return "deterministic_fallback", "", "", "aegismesh-deterministic-sim"
 
+        if base_url:
+            validated_custom_url = validate_outbound_url(base_url, allow_http=False, allow_private=False)
+        else:
+            validated_custom_url = None
+
         if prov == "groq" or (prov == "auto" and (api_key or settings.groq_api_key)):
             key = api_key or settings.groq_api_key
             if key:
                 return (
                     "groq",
-                    (base_url or "https://api.groq.com/openai/v1").rstrip("/"),
+                    validated_custom_url or "https://api.groq.com/openai/v1",
                     key,
                     model or settings.llm_model or "llama-3.1-8b-instant",
                 )
@@ -105,17 +111,48 @@ class LiveMultiAgentRunner:
         if prov == "openai" or (prov == "auto" and (api_key or settings.openai_api_key)):
             key = api_key or settings.openai_api_key
             if key:
+                if validated_custom_url:
+                    target_url = validated_custom_url
+                elif settings.openai_base_url:
+                    target_url = validate_outbound_url(
+                        settings.openai_base_url,
+                        allow_http=False,
+                        allow_private=False,
+                    )
+                else:
+                    target_url = "https://api.openai.com/v1"
                 return (
                     "openai",
-                    (base_url or settings.openai_base_url or "https://api.openai.com/v1").rstrip("/"),
+                    target_url,
                     key,
                     model or "gpt-4o-mini",
                 )
 
         if prov == "ollama":
+            # Custom user-supplied base_url must strictly pass HTTPS + public-IP SSRF checks.
+            # Unspecified base_url is allowed only for operator-configured local Ollama in non-production.
+            if validated_custom_url:
+                return (
+                    "ollama",
+                    validated_custom_url,
+                    api_key or "ollama",
+                    model or "llama3.1",
+                )
+            if settings.is_production:
+                validated_ollama = validate_outbound_url(
+                    settings.ollama_base_url or "",
+                    allow_http=False,
+                    allow_private=False,
+                )
+            else:
+                validated_ollama = validate_outbound_url(
+                    settings.ollama_base_url or "http://localhost:11434/v1",
+                    allow_http=True,
+                    allow_private=True,
+                )
             return (
                 "ollama",
-                (base_url or settings.ollama_base_url or "http://localhost:11434/v1").rstrip("/"),
+                validated_ollama,
                 api_key or "ollama",
                 model or "llama3.1",
             )
@@ -141,9 +178,20 @@ class LiveMultiAgentRunner:
             "Select the appropriate tool calls from the schema to execute."
         )
         try:
-            with httpx.Client(timeout=timeout) as client:
+            settings = get_settings()
+            configured_ollama = (settings.ollama_base_url or "http://localhost:11434/v1").rstrip("/")
+            allow_local_http = (
+                not settings.is_production
+                and endpoint_base.rstrip("/") == configured_ollama
+            )
+            safe_base = validate_outbound_url(
+                endpoint_base,
+                allow_http=allow_local_http,
+                allow_private=allow_local_http,
+            )
+            with httpx.Client(timeout=timeout, follow_redirects=False) as client:
                 resp = client.post(
-                    f"{endpoint_base}/chat/completions",
+                    f"{safe_base}/chat/completions",
                     headers={
                         "Authorization": f"Bearer {api_key}",
                         "Content-Type": "application/json",
@@ -160,6 +208,8 @@ class LiveMultiAgentRunner:
                     },
                 )
                 resp.raise_for_status()
+                if len(resp.content) > 2 * 1024 * 1024:
+                    return [], "", "Upstream LLM response exceeded maximum allowed payload size"
                 data = resp.json()
                 choice = data["choices"][0]["message"]
                 raw_text = choice.get("content") or ""
@@ -170,8 +220,8 @@ class LiveMultiAgentRunner:
                     args = json.loads(args_raw) if isinstance(args_raw, str) else (args_raw or {})
                     parsed_calls.append({"name": fn.get("name"), "arguments": args})
                 return parsed_calls, raw_text, None
-        except Exception as exc:
-            return [], "", str(exc)
+        except Exception:
+            return [], "", "Upstream LLM call failed or was blocked by security policy"
 
     @staticmethod
     def _fallback_tool_calls(scenario_mode: str) -> tuple[list[dict[str, Any]], str]:
