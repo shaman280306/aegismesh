@@ -40,6 +40,8 @@ export default function CompositionalPage() {
     void loadAll();
   }, [loadAll]);
 
+  const consumptionRecords = budgets?.recent_consumption ?? budgets?.consumption_records ?? [];
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -80,11 +82,11 @@ export default function CompositionalPage() {
         </div>
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
           <div className="text-[10px] font-mono text-steelMuted">BUDGET POLICIES</div>
-          <div className="text-2xl font-semibold text-steelPlatinum mt-1">{budgets?.policies.length ?? 0}</div>
+          <div className="text-2xl font-semibold text-steelPlatinum mt-1">{budgets?.policies?.length ?? 0}</div>
         </div>
         <div className="rounded-lg border border-borderSubtle bg-slatePanel p-4">
           <div className="text-[10px] font-mono text-steelMuted">BUDGET RECORDS</div>
-          <div className="text-2xl font-semibold text-amberGold mt-1">{budgets?.consumption_records.length ?? 0}</div>
+          <div className="text-2xl font-semibold text-amberGold mt-1">{consumptionRecords.length}</div>
         </div>
       </div>
 
@@ -161,10 +163,10 @@ export default function CompositionalPage() {
         </div>
       </div>
 
-      {budgets && budgets.policies.length > 0 && (
+      {budgets && Array.isArray(budgets.policies) && budgets.policies.length > 0 && (
         <div className="rounded-xl border border-borderSubtle bg-slatePanel overflow-hidden">
           <div className="px-5 py-3 border-b border-borderSubtle bg-slateElevated/50 text-xs font-semibold text-steelPlatinum">
-            Active Cross-Agent Budget Envelopes &amp; Recent Consumptions
+            Active Cross-Agent Budget Envelopes &amp; Recent Consumptions ({consumptionRecords.length})
           </div>
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             {budgets.policies.map((p) => (
@@ -184,6 +186,34 @@ export default function CompositionalPage() {
               </div>
             ))}
           </div>
+          {consumptionRecords.length > 0 && (
+            <div className="border-t border-borderSubtle overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slateElevated/60 text-steelMuted font-mono text-[11px]">
+                  <tr>
+                    <th className="px-4 py-2">Action</th>
+                    <th className="px-4 py-2">Resource</th>
+                    <th className="px-4 py-2">Used / Depth</th>
+                    <th className="px-4 py-2">Decision</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borderSubtle">
+                  {consumptionRecords.slice(0, 15).map((rec) => (
+                    <tr key={rec.id}>
+                      <td className="px-4 py-2 font-mono text-steelPlatinum">{rec.action}</td>
+                      <td className="px-4 py-2 font-mono text-[11px] text-steelMuted">{rec.resource}</td>
+                      <td className="px-4 py-2 font-mono text-[11px] text-steelMuted">
+                        {rec.invocations_used} ops | depth {rec.delegation_depth_observed}
+                      </td>
+                      <td className="px-4 py-2">
+                        <StatusBadge label={rec.decision} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

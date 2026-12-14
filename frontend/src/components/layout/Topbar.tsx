@@ -2,11 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Command, LogIn, Moon, RefreshCw, ShieldCheck, ShieldOff, Sun, UserCheck } from "lucide-react";
+import { Bell, Command, LogIn, Menu, Moon, RefreshCw, ShieldCheck, ShieldOff, Sun, UserCheck } from "lucide-react";
 import { useWorkspace } from "./WorkspaceContext";
 import { StatusBadge } from "./StatusBadge";
 
-export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
+export function Topbar({
+  onOpenPalette,
+  onOpenMobileNav,
+  mobileNavOpen = false,
+}: {
+  onOpenPalette?: () => void;
+  onOpenMobileNav?: () => void;
+  mobileNavOpen?: boolean;
+}) {
   const { workspace, health, pendingApprovalsCount, loading, error, refresh } = useWorkspace();
   const [darkMode, setDarkMode] = useState(false);
 
@@ -25,10 +33,21 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
   };
 
   return (
-    <header className="h-14 border-b border-borderSubtle bg-slatePanel/90 backdrop-blur px-6 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-3 text-xs">
-        <span className="text-steelMuted font-mono">TENANT:</span>
-        <span className="font-medium text-steelPlatinum">
+    <header className="h-14 border-b border-borderSubtle bg-slatePanel/90 backdrop-blur px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-3 text-xs min-w-0">
+        {onOpenMobileNav && (
+          <button
+            type="button"
+            onClick={onOpenMobileNav}
+            className="md:hidden inline-flex items-center justify-center p-1.5 rounded border border-borderSubtle bg-slateElevated text-steelPlatinum shrink-0"
+            aria-label="Open navigation menu"
+            aria-expanded={mobileNavOpen}
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        )}
+        <span className="hidden sm:inline text-steelMuted font-mono shrink-0">TENANT:</span>
+        <span className="font-medium text-steelPlatinum truncate max-w-[130px] sm:max-w-none">
           {workspace ? workspace.organization.name : loading ? "Bootstrapping..." : "Disconnected"}
         </span>
         {workspace?.user?.role && (
@@ -60,7 +79,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
 
         <Link
           href="/approvals"
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-mono transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded border text-xs font-mono transition-colors shrink-0 ${
             pendingApprovalsCount > 0
               ? "border-amberGold/50 bg-amberGold/10 text-amberGold"
               : "border-borderSubtle bg-slateElevated text-steelMuted hover:text-steelPlatinum"
@@ -68,7 +87,8 @@ export function Topbar({ onOpenPalette }: { onOpenPalette?: () => void }) {
           title="Human-in-the-Loop Approval Queue"
         >
           <Bell className="h-3.5 w-3.5" />
-          <span>Approvals: {pendingApprovalsCount}</span>
+          <span className="hidden sm:inline">Approvals:</span>
+          <span>{pendingApprovalsCount}</span>
         </Link>
 
         {health ? (

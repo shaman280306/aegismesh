@@ -619,6 +619,24 @@ export interface TemporalViolationItem {
   created_at: string;
 }
 
+export interface BudgetConsumptionItem {
+  id: string;
+  task_id: string;
+  agent_id: string;
+  action: string;
+  resource: string;
+  invocations_used: number;
+  agent_invocations_used: number;
+  resource_units_used: number;
+  estimated_tokens_used: number;
+  delegation_depth_observed: number;
+  repeated_pattern_count: number;
+  recursive_loop_count: number;
+  decision: string;
+  reason_code: string;
+  created_at: string;
+}
+
 export interface WorkflowBudgetResponse {
   organization_id: string;
   policies: Array<{
@@ -634,23 +652,8 @@ export interface WorkflowBudgetResponse {
     max_wall_seconds: number;
     max_repeated_action_pattern: number;
   }>;
-  consumption_records: Array<{
-    id: string;
-    task_id: string;
-    agent_id: string;
-    action: string;
-    resource: string;
-    invocations_used: number;
-    agent_invocations_used: number;
-    resource_units_used: number;
-    estimated_tokens_used: number;
-    delegation_depth_observed: number;
-    repeated_pattern_count: number;
-    recursive_loop_count: number;
-    decision: string;
-    reason_code: string;
-    created_at: string;
-  }>;
+  recent_consumption?: BudgetConsumptionItem[];
+  consumption_records?: BudgetConsumptionItem[];
 }
 
 export interface MerkleLeafItem {
