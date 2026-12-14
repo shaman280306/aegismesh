@@ -1,14 +1,17 @@
 """MCP JSON-RPC 2.0 security proxy & tool descriptor manifest endpoints."""
 
+import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role, require_scope
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role, require_scope
 from app.database.session import get_db
 from app.mcp.service import McpSecurityService
+from app.mcp.transport import SUPPORTED_PROTOCOL_VERSION, McpTransportHandler
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
 
@@ -52,9 +55,10 @@ def _serialize_manifest(m: Any) -> dict[str, Any]:
 @router.post("/manifests")
 def register_manifest(
     body: RegisterManifestRequest,
-    _actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     m = McpSecurityService.register_manifest(
         db=db,
         organization_id=body.organization_id,
@@ -68,13 +72,23 @@ def register_manifest(
 
 
 @router.post("/manifests/bootstrap")
-def bootstrap_manifests(body: BootstrapManifestsRequest, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def bootstrap_manifests(
+    body: BootstrapManifestsRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, body.organization_id)
     rows = McpSecurityService.bootstrap_default_manifests(db, body.organization_id)
     return [_serialize_manifest(r) for r in rows]
 
 
 @router.get("/manifests")
-def list_manifests(organization_id: str = Query(...), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_manifests(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     rows = McpSecurityService.list_manifests(db, organization_id)
     return [_serialize_manifest(r) for r in rows]
 
@@ -86,14 +100,15 @@ async def mcp_jsonrpc_interceptor(
     x_aegis_agent_id: str | None = Header(default=None),
     x_aegis_task_id: str | None = Header(default=None),
     x_aegis_capability_token: str | None = Header(default=None),
-    _actor: CurrentActor = Depends(require_scope("mcp:rpc")),
+    actor: CurrentActor = Depends(require_scope("mcp:rpc")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     body = await request.json()
     params = body.get("params") if isinstance(body, dict) else {}
     aegis_meta = params.get("_aegis", {}) if isinstance(params, dict) else {}
 
-    org_id = x_aegis_organization_id or aegis_meta.get("organization_id", "")
+    raw_org_id = x_aegis_organization_id or aegis_meta.get("organization_id")
+    org_id = assert_org_access(actor, raw_org_id)
     agent_id = x_aegis_agent_id or aegis_meta.get("agent_id")
     task_id = x_aegis_task_id or aegis_meta.get("task_id")
     cap_id = x_aegis_capability_token or aegis_meta.get("capability_id")
@@ -109,7 +124,12 @@ async def mcp_jsonrpc_interceptor(
 
 
 @router.post("/simulate-rug-pull")
-def simulate_mcp_rug_pull(body: SimulateRugPullRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def simulate_mcp_rug_pull(
+    body: SimulateRugPullRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     McpSecurityService.bootstrap_default_manifests(db, body.organization_id)
     rpc_payload = {
         "jsonrpc": "2.0",
@@ -144,3 +164,82 @@ def simulate_mcp_rug_pull(body: SimulateRugPullRequest, db: Session = Depends(ge
         task_id=body.task_id,
         capability_id=body.capability_id,
     )
+
+
+@router.post("/streamable")
+async def mcp_streamable_http_endpoint(
+    request: Request,
+    response: Response,
+    accept: str | None = Header(default="application/json"),
+    mcp_session_id: str | None = Header(default=None),
+    x_aegis_organization_id: str | None = Header(default=None),
+    x_aegis_agent_id: str | None = Header(default=None),
+    x_aegis_task_id: str | None = Header(default=None),
+    x_aegis_capability_token: str | None = Header(default=None),
+    x_aegis_request_id: str | None = Header(default=None),
+    x_aegis_timeout_ms: int = Header(default=10000),
+    actor: CurrentActor = Depends(require_scope("mcp:rpc")),
+    db: Session = Depends(get_db),
+):
+    """MCP 2025-03-26 Streamable HTTP transport supporting JSON and SSE (`text/event-stream`)."""
+    try:
+        body = await request.json()
+    except Exception:
+        return Response(
+            content=json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Invalid JSON body"}}),
+            media_type="application/json",
+            status_code=400,
+        )
+
+    session_id = mcp_session_id or McpTransportHandler.new_session_id()
+    aegis_meta = {}
+    if isinstance(body, dict) and isinstance(body.get("params"), dict):
+        aegis_meta = body["params"].get("_aegis", {}) or {}
+
+    org_id = assert_org_access(actor, x_aegis_organization_id or aegis_meta.get("organization_id"))
+    result = McpTransportHandler.handle_message(
+        db=db,
+        payload=body,
+        organization_id=org_id,
+        agent_id=x_aegis_agent_id or aegis_meta.get("agent_id"),
+        task_id=x_aegis_task_id or aegis_meta.get("task_id"),
+        capability_id=x_aegis_capability_token or aegis_meta.get("capability_id"),
+        request_correlation_id=x_aegis_request_id,
+        timeout_ms=x_aegis_timeout_ms,
+    )
+
+    if accept and "text/event-stream" in accept.lower():
+        async def _sse_frames():
+            items = result if isinstance(result, list) else ([] if result is None else [result])
+            for item in items:
+                yield f"event: message\ndata: {json.dumps(item)}\n\n"
+
+        return StreamingResponse(
+            _sse_frames(),
+            media_type="text/event-stream",
+            headers={"Mcp-Session-Id": session_id, "Cache-Control": "no-cache"},
+        )
+
+    response.headers["Mcp-Session-Id"] = session_id
+    if result is None:
+        return Response(status_code=202, headers={"Mcp-Session-Id": session_id})
+    return result
+
+
+@router.get("/transport-health")
+def mcp_transport_health(
+    organization_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER", "VIEWER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    org_id = assert_org_access(actor, organization_id)
+    manifests = McpSecurityService.list_manifests(db, org_id)
+    verified_count = sum(1 for m in manifests if m.status in ("PINNED", "VERIFIED"))
+    return {
+        "protocol_version": SUPPORTED_PROTOCOL_VERSION,
+        "transports": ["stdio", "streamable_http_json", "streamable_http_sse"],
+        "manifests_total": len(manifests),
+        "manifests_verified": verified_count,
+        "descriptor_drift_count": sum(1 for m in manifests if m.status not in ("PINNED", "VERIFIED")),
+        "replay_correlation_protection": True,
+    }

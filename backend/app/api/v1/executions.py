@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_scope
 from app.database.session import get_db
 from app.execution.service import ExecutionService
 
@@ -24,7 +25,12 @@ class ExecuteActionRequest(BaseModel):
 
 
 @router.post("")
-def execute_action(body: ExecuteActionRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def execute_action(
+    body: ExecuteActionRequest,
+    actor: CurrentActor = Depends(require_scope("authorize:eval")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     out = ExecutionService.execute_guarded_action(
         db=db,
         organization_id=body.organization_id,
@@ -90,8 +96,10 @@ def execute_action(body: ExecuteActionRequest, db: Session = Depends(get_db)) ->
 def list_executions(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     rows = ExecutionService.list_executions(db, organization_id, task_id=task_id)
     return [
         {

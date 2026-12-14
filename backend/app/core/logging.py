@@ -2,9 +2,18 @@
 
 import json
 import logging
+import re
 import sys
 from datetime import datetime, timezone
 from typing import Any
+
+_SECRET_PATTERN = re.compile(
+    r"(Bearer\s+[A-Za-z0-9\-_\.=]+|am_live_[A-Za-z0-9\-_]+|gsk_[A-Za-z0-9\-_]+|sk-[A-Za-z0-9\-_]+)"
+)
+
+
+def _redact_secrets(text: str) -> str:
+    return _SECRET_PATTERN.sub("[REDACTED]", text)
 
 
 class JsonFormatter(logging.Formatter):
@@ -15,14 +24,14 @@ class JsonFormatter(logging.Formatter):
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": _redact_secrets(record.getMessage()),
         }
         if hasattr(record, "trace_id"):
             payload["trace_id"] = getattr(record, "trace_id")
         if hasattr(record, "extra_fields") and isinstance(record.extra_fields, dict):
-            payload.update(record.extra_fields)
+            payload.update(json.loads(_redact_secrets(json.dumps(record.extra_fields, default=str))))
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            payload["exception"] = _redact_secrets(self.formatException(record.exc_info))
         return json.dumps(payload, default=str)
 
 

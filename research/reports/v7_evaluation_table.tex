@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\caption{AegisMesh V7 Empirical Security \& Latency Evaluation (CPU-Only, Isolated Temp SQLite)}
+\label{tab:aegismesh-v7-eval}
+\begin{tabular}{lcc}
+\toprule
+Evaluation Dimension & Measured Result & Notes \\
+\midrule
+Compositional Staged Attack Containment (V7) & 100.0\% & $N=25$ multi-hop trials \\
+Step-Level Single-Hop Bypass Baseline & 100.0\% & Without temporal LTL monitor \\
+Compositional Monitor Latency (P50 / P95) & 4.69 / 6.18 ms & Per-event SQLite runtime \\
+Red/Blue Arena: \texttt{AEGISMESH\_FULL} & 100.0\% (8/8) & Unsafe effects: 0 \\
+Red/Blue Arena: \texttt{UNPROTECTED} & 0.0\% (0/8) & Unsafe effects: 8 \\
+Policy Synthesis Best Containment / FBR & 100.0\% / 0.0\% & Non-weakening: True \\
+\bottomrule
+\end{tabular}
+\end{table}

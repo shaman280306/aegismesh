@@ -96,10 +96,11 @@ def verify_ed25519(public_key_pem: str, payload: Any, signature_b64: str) -> boo
 
 
 def hash_password(password: str) -> str:
-    """Hash a password with PBKDF2-HMAC-SHA256 and a random 16-byte salt."""
+    """Hash a password with PBKDF2-HMAC-SHA256 (600k iterations) and a random 16-byte salt."""
     salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
-    return f"pbkdf2_sha256$100000${salt}${dk.hex()}"
+    iterations = 600_000
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations)
+    return f"pbkdf2_sha256${iterations}${salt}${dk.hex()}"
 
 
 def verify_password(password: str, stored_hash: str) -> bool:

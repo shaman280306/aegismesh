@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.approvals.service import ApprovalService
-from app.core.authz import CurrentActor, require_role
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role
 from app.database.session import get_db
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
@@ -24,8 +24,10 @@ class ResolveApprovalRequest(BaseModel):
 def list_approvals(
     organization_id: str = Query(...),
     status: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     return ApprovalService.list_approvals(db, organization_id, status=status)
 
 
@@ -36,7 +38,8 @@ def resolve_approval(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    reviewer_id = body.reviewer_user_id or actor.user_id
+    assert_org_access(actor, body.organization_id)
+    reviewer_id = actor.user_id if actor.authenticated_via_jwt else (body.reviewer_user_id or actor.user_id)
     return ApprovalService.resolve_approval(
         db=db,
         organization_id=body.organization_id,

@@ -25,7 +25,7 @@ def test_database_url_normalization_and_cors_settings():
     )
     assert s.database_url.startswith("postgresql+psycopg://")
     assert "https://aegismesh-console.vercel.app" in s.cors_origin_list
-    assert r"vercel\.app" in s.cors_origin_regex
+    assert s.cors_origin_regex == ""
 
 
 def test_startup_initialize_and_auto_seed_idempotent(isolated_env, db_session):

@@ -12,6 +12,7 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[4])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from app.core.authz import CurrentActor, assert_org_access, require_role
 from app.database.session import get_db
 from integrations.llm_agent.runner import LiveMultiAgentRunner
 
@@ -29,7 +30,12 @@ class RunLiveAgentRequest(BaseModel):
 
 
 @router.post("/run-live-agent")
-def run_live_agent(body: RunLiveAgentRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def run_live_agent(
+    body: RunLiveAgentRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
     return LiveMultiAgentRunner.run_live_workflow(
         db=db,
         organization_id=body.organization_id,

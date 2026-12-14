@@ -24,8 +24,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Swords,
+  TreePine,
   Verified,
+  Wand2,
   Waypoints,
+  X,
 } from "lucide-react";
 
 const NAV_GROUPS = [
@@ -70,6 +74,15 @@ const NAV_GROUPS = [
     ],
   },
   {
+    title: "V7 Compositional & Spatial",
+    items: [
+      { href: "/compositional", label: "Compositional Monitor", icon: Network },
+      { href: "/transparency", label: "Merkle & Witnesses", icon: TreePine },
+      { href: "/policy-synthesis", label: "Policy Synthesis", icon: Wand2 },
+      { href: "/arena", label: "Red/Blue Arena", icon: Swords },
+    ],
+  },
+  {
     title: "V6 Assurance Workbench",
     items: [
       { href: "/assurance", label: "Assurance Overview", icon: Verified },
@@ -81,19 +94,42 @@ const NAV_GROUPS = [
   },
 ];
 
-export function Sidebar() {
+export function Sidebar({
+  mobileOpen = false,
+  onClose,
+}: {
+  mobileOpen?: boolean;
+  onClose?: () => void;
+}) {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 shrink-0 border-r border-borderSubtle bg-slatePanel flex flex-col min-h-screen">
+    <aside
+      aria-label="Primary Navigation"
+      className={`w-64 shrink-0 border-r border-borderSubtle bg-slatePanel flex-col min-h-screen ${
+        mobileOpen
+          ? "fixed inset-y-0 left-0 z-50 flex shadow-xl md:static md:shadow-none"
+          : "hidden md:flex"
+      }`}
+    >
       <div className="px-5 py-4 border-b border-borderSubtle flex items-center gap-3">
-        <div className="h-9 w-9 rounded-lg bg-amberGold/10 border border-amberGold/35 flex items-center justify-center text-amberGold">
+        <div className="h-9 w-9 rounded-lg bg-amberGold/10 border border-amberGold/35 flex items-center justify-center text-amberGold shrink-0">
           <ShieldAlert className="h-5 w-5" />
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="text-sm font-semibold tracking-tight text-steelPlatinum">AegisMesh</div>
-          <div className="text-[11px] font-mono text-amberGold">V6 ASSURANCE MESH</div>
+          <div className="text-[11px] font-mono text-amberGold">V7 COMPOSITIONAL MESH</div>
         </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="md:hidden ml-auto p-1 rounded border border-borderSubtle bg-slateElevated text-steelMuted hover:text-steelPlatinum"
+            aria-label="Close navigation menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
@@ -111,6 +147,7 @@ export function Sidebar() {
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={() => onClose?.()}
                     className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
                       active
                         ? "bg-amberGold/10 text-amberGold border border-amberGold/30"

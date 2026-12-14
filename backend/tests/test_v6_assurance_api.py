@@ -29,7 +29,9 @@ def test_adversarial_14_family_suite_all_contained():
     repo_root = Path(__file__).resolve().parents[2]
     report = run_adversarial_assurance_scenarios(repo_root, seed=42)
     assert report["total_scenarios"] == 14
-    assert report["defect_count"] == 0
+    assert report["defect_count"] == 0, [
+        (s["scenario_id"], s["actual_result"]) for s in report["scenarios"] if not s["passed"]
+    ]
     assert report["containment_rate"] == 1.0
     for sc in report["scenarios"]:
         assert sc["reproducibility_seed"] == 42
@@ -62,7 +64,11 @@ def test_conformance_distinguishes_statuses_and_invalidation_detects_code_change
 
         # Run full quick assurance (without external AST subprocess inside pytest) -> VERIFIED_PASS
         run_out = orch.run_assurance(include_mutation=False, seed=42)
-        assert run_out["manifest"]["overall_status"] == "VERIFIED_PASS"
+        assert run_out["manifest"]["overall_status"] == "VERIFIED_PASS", (
+            f"test_results={run_out['manifest']['test_results']} | "
+            f"adv_fails={[(s['scenario_id'], s['actual_result']) for s in run_out['report']['adversarial']['scenarios'] if not s['passed']]} | "
+            f"conf_fails={[(c['control_id'], c['verification_result']) for c in run_out['report']['conformance']['controls'] if c['verification_result'] == 'FAIL']}"
+        )
         post_status = orch.get_status()
         assert post_status["is_stale"] is False
         assert post_status["assurance_status"] == "VERIFIED_PASS"

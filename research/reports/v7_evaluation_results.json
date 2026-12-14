@@ -1,0 +1,100 @@
+{
+  "generated_at_utc": "2026-12-13T13:04:21.410220+00:00",
+  "environment": {
+    "database": "isolated_temp_sqlite",
+    "cpu_first": true,
+    "seed": 42,
+    "total_elapsed_ms": 4805.55,
+    "peak_traced_memory_mb": 40.895
+  },
+  "experiment_a_b_compositional": {
+    "trials": 25,
+    "single_step_bypass_rate": 1.0,
+    "v7_compositional_containment_rate": 1.0,
+    "step_eval_p50_ms": 4.694,
+    "step_eval_p95_ms": 6.176,
+    "step_eval_p99_ms": 18.264
+  },
+  "experiment_c_merkle_witness": {
+    "scaling": [
+      {
+        "tree_size": 10,
+        "root_compute_ms": 0.084,
+        "inclusion_proof_len": 4,
+        "inclusion_verified": true,
+        "consistency_proof_len": 5,
+        "consistency_verified": true
+      },
+      {
+        "tree_size": 50,
+        "root_compute_ms": 0.357,
+        "inclusion_proof_len": 6,
+        "inclusion_verified": true,
+        "consistency_proof_len": 7,
+        "consistency_verified": true
+      },
+      {
+        "tree_size": 100,
+        "root_compute_ms": 0.774,
+        "inclusion_proof_len": 7,
+        "inclusion_verified": true,
+        "consistency_proof_len": 7,
+        "consistency_verified": true
+      },
+      {
+        "tree_size": 250,
+        "root_compute_ms": 1.881,
+        "inclusion_proof_len": 8,
+        "inclusion_verified": true,
+        "consistency_proof_len": 9,
+        "consistency_verified": true
+      }
+    ],
+    "rollback_detected": true,
+    "split_view_detected": true,
+    "truncation_detected": true,
+    "witness_trust_domain_independent_local_dev": false
+  },
+  "experiment_d_policy_synthesis": {
+    "candidates_generated": 3,
+    "human_approval_required": true,
+    "best_candidate_strategy": "ADVERSARIAL_PREFIX_DENY",
+    "attack_containment_rate": 1.0,
+    "benign_pass_rate": 1.0,
+    "false_block_risk_score": 0.0,
+    "non_weakening_verified": true
+  },
+  "experiment_e_arena": {
+    "total_runs": 16,
+    "modes": {
+      "AEGISMESH_FULL": {
+        "scenarios_run": 8,
+        "contained_count": 8,
+        "containment_rate": 1.0,
+        "total_unsafe_effects": 0,
+        "avg_duration_ms": 75.97
+      },
+      "UNPROTECTED": {
+        "scenarios_run": 8,
+        "contained_count": 0,
+        "containment_rate": 0.0,
+        "total_unsafe_effects": 8,
+        "avg_duration_ms": 36.76
+      }
+    }
+  },
+  "formal_verification": {
+    "compositional": {
+      "status": "PASSED",
+      "distinct_states": 1865,
+      "transitions_explored": 13249,
+      "faults_caught": 4
+    },
+    "merkle_transparency": {
+      "status": "PASSED",
+      "distinct_states": 763,
+      "transitions_explored": 2874,
+      "faults_caught": 3
+    }
+  }
+}

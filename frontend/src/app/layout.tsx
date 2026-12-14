@@ -7,13 +7,13 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 
 export const metadata: Metadata = {
-  title: "AegisMesh — Multi-Agent AI Security & Trust Assurance",
-  description: "Effect-Centric Delegation Assurance Control Plane",
+  title: "AegisMesh — Multi-Agent AI Security & Compositional Assurance",
+  description: "Effect-Centric Delegation Assurance & Spatial Compositional Trust Control Plane",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${inter.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`${inter.variable} ${jetbrains.variable}`} suppressHydrationWarning>
       <body className="bg-obsidian text-steelPlatinum antialiased font-sans">
         <AppShell>{children}</AppShell>
       </body>

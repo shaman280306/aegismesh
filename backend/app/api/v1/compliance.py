@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.audit.service import HashChainService
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor
 from app.core.config import get_settings
 from app.core.security import canonical_json, sha256_hex
 from app.database.models import (
@@ -34,8 +35,10 @@ router = APIRouter(prefix="/compliance", tags=["compliance"])
 @router.get("/evidence-pack")
 def generate_compliance_evidence_pack(
     organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     org = OrganizationService.get_organization(db, organization_id)
     integrity = HashChainService.verify_all_chains(db, organization_id=organization_id)
 

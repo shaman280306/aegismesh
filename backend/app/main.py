@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
@@ -78,10 +79,37 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_origin_regex=settings.cors_origin_regex or None,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "X-Aegis-API-Key",
+            "X-Aegis-Organization-Id",
+            "X-Aegis-Agent-Id",
+            "X-Aegis-Task-Id",
+            "X-Aegis-Capability-Token",
+            "X-Aegis-Request-Id",
+            "X-Aegis-Timeout-Ms",
+            "Mcp-Session-Id",
+        ],
     )
     app.add_middleware(RateLimitMiddleware)
+
+    class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+        async def dispatch(self, request: Request, call_next):
+            response = await call_next(request)
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+            response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+            if request.url.path.startswith("/api/"):
+                response.headers.setdefault("Cache-Control", "no-store")
+            if settings.is_production:
+                response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+            return response
+
+    app.add_middleware(SecurityHeadersMiddleware)
 
     @app.exception_handler(AegisMeshError)
     async def aegismesh_error_handler(_request: Request, exc: AegisMeshError) -> JSONResponse:

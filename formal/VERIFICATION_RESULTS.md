@@ -1,7 +1,7 @@
 # Formal Verification Results & Counterexamples
 
-**Verifier Engine:** `formal/model_checker.py` (`v6.0.0`, Bounded Explicit-State BFS Invariant Verifier mirrored to `formal/*/*.tla`).  
-**Host Tooling Note:** Local `java` / TLC (`tla2tools.jar`) is not installed on the Windows host (`java: NOT FOUND`), so `.tla` + `.cfg` files were verified through our bounded explicit-state Python BFS checker and cross-validated via fault-injection counterexample synthesis.
+**Verifier Engines:** `formal/model_checker.py` (`v6.0.0`, Python explicit-state BFS for V6 bounded verification) & `formal/v7/*.tla` (verified with TLA+ TLC `tla2tools.jar` under Eclipse Temurin JDK 21 in Phase 4B.2/4C alongside `formal/v7/v7_model_checker.py` Python BFS).  
+**Scope Note:** Python BFS results (`formal/verification_results.json`) and TLA+ TLC runs evaluate finite abstractions (`MaxBudget=3`, `MAX_LEAVES=3`) with symbolic signatures; see `docs/V7_LIMITATIONS.md` for exhaustive-safety vs. incomplete-liveness boundaries.
 
 ## 1. Latest Verified State-Space Summary (`formal/verification_results.json`)
 

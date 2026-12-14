@@ -70,6 +70,30 @@ class ProvenanceService:
             .all()
         )
 
+        # Build strict causal order by walking ProvenanceEvent hash chain (independent of clock tick granularity / random UUIDs)
+        events_by_prev: dict[str, list[ProvenanceEvent]] = {}
+        for ev in events:
+            events_by_prev.setdefault(ev.prev_hash, []).append(ev)
+        ordered_events: list[ProvenanceEvent] = []
+        seen_ids: set[str] = set()
+        cursor = "GENESIS_0000000000000000"
+        # First walk from GENESIS; for multi-task orgs where chain spans tasks, project task events cleanly via prev_hash or insertion order
+        pos_map: dict[str, int] = {}
+        for idx, ev in enumerate(events):
+            pos_map[ev.id] = idx
+        # Topological link refinement when two task events link directly via prev_hash -> record_hash
+        rec_to_idx = {ev.record_hash: idx for idx, ev in enumerate(events)}
+        for _ in range(len(events)):
+            changed = False
+            for ev in events:
+                if ev.prev_hash in rec_to_idx:
+                    parent_pos = pos_map[events[rec_to_idx[ev.prev_hash]].id]
+                    if pos_map[ev.id] <= parent_pos:
+                        pos_map[ev.id] = parent_pos + 1
+                        changed = True
+            if not changed:
+                break
+
         # Map destination_agent_id -> incoming events
         incoming_by_agent: dict[str, list[ProvenanceEvent]] = {}
         for ev in events:
@@ -107,10 +131,10 @@ class ProvenanceService:
         # Formal HumanApproval invariant: post-approval taint invalidates prior human overrides
         human_approved = False
         if approval_events:
-            latest_approval = max(approval_events, key=lambda ev: (ev.created_at, ev.id))
+            latest_approval = max(approval_events, key=lambda ev: pos_map[ev.id])
             taint_after_approval = any(
                 ev.integrity_label == "TAINTED_INJECTION"
-                and (ev.created_at, ev.id) > (latest_approval.created_at, latest_approval.id)
+                and pos_map[ev.id] > pos_map[latest_approval.id]
                 for ev in observed_events
             )
             human_approved = not taint_after_approval

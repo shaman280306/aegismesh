@@ -24,3 +24,11 @@ The core formal artifact is a directed graph $G = (V, E)$:
 
 ## Append-Only Audit & Effect Ledger
 Four tables (`policy_decisions`, `provenance_events`, `execution_events`, `effect_records`) enforce ORM-level `before_flush` immutability (`AppendOnlyViolationError`) and thread-safe serialized SHA-256 hash chaining (`HashChainService`) with SQLAlchemy `after_rollback` cache eviction and `populate_existing()` verification via `GET /api/v1/audit/verify-integrity`.
+
+## V7 Compositional Security, Merkle Transparency, Policy Synthesis & MCP Interop
+- See detailed architecture in [docs/V7_ARCHITECTURE.md](docs/V7_ARCHITECTURE.md), [docs/COMPOSITIONAL_SECURITY_MODEL.md](docs/COMPOSITIONAL_SECURITY_MODEL.md), [docs/MERKLE_TRANSPARENCY_PROTOCOL.md](docs/MERKLE_TRANSPARENCY_PROTOCOL.md), [docs/POLICY_SYNTHESIS_METHODOLOGY.md](docs/POLICY_SYNTHESIS_METHODOLOGY.md), and [docs/ARENA_METHODOLOGY.md](docs/ARENA_METHODOLOGY.md).
+- Database schema encompasses 31 additive relational tables up to Alembic head `c081cbac5730`.
+
+## Control-Plane Security & Tenant Isolation Boundaries
+- **Authentication & RBAC:** Control-plane endpoints require HS256 JWT (`OWNER`, `ADMIN`, `RESEARCHER`, `VIEWER`) or scoped `am_live_` SHA-256 Service API Keys (`REQUIRE_AUTH=true` mandatory under `APP_ENV=production`) via `backend/app/core/authz.py`, with centralized `assert_org_access` tenant binding and service-layer `organization_id` checks.
+- **Outbound SSRF & Transport Hardening:** `validate_outbound_url` (`backend/app/core/url_safety.py`) guards outbound LLM (`integrations/llm_agent/runner.py`) and `RemoteWitnessClient` connections against private/loopback/metadata IPs, URL userinfo, and HTTP redirects. `backend/app/main.py` applies strict CORS origin allowlisting, `RateLimitMiddleware`, and `SecurityHeadersMiddleware`.

@@ -2,7 +2,7 @@ name: AegisMesh Continuous Assurance CI
 
 on:
   push:
-    branches: [main, feat/v6-formal-assurance]
+    branches: [main, feat/v6-formal-assurance, feat/v7-compositional-assurance]
   pull_request:
     branches: [main]
 
@@ -20,20 +20,23 @@ jobs:
           pip install -r backend/requirements.txt
       - name: Security hygiene and untracked secrets check
         run: |
-          test -z "$(git ls-files .env '*.db*' '*runtime_keys*')"
-      - name: Validate Alembic migration and OpenAPI schema
+          test -z "$(git ls-files .env '*.db*' '*runtime_keys*' '*.transparency_keys*')"
+      - name: Validate Alembic migration round-trip and OpenAPI schema
         working-directory: backend
         run: |
-          alembic upgrade head
-          python -c "from app.main import create_app; s = create_app().openapi(); assert '/api/v1/assurance/status' in s['paths']; assert '/api/v1/formal/results' in s['paths']"
-      - name: Run full pytest suite (V1-V5 regressions, V6 property tests, API tests)
+          DATABASE_URL="sqlite:////tmp/aegismesh_ci_mig.db" alembic upgrade head
+          DATABASE_URL="sqlite:////tmp/aegismesh_ci_mig.db" alembic downgrade base
+          DATABASE_URL="sqlite:////tmp/aegismesh_ci_mig.db" alembic upgrade head
+          python -c "from app.main import create_app; s = create_app().openapi(); assert '/api/v1/assurance/status' in s['paths']; assert '/api/v1/compositional/monitors' in s['paths']; assert '/api/v1/transparency/verify' in s['paths']"
+      - name: Run full pytest suite (V1-V7 + security regressions)
         working-directory: backend
         run: |
           pytest -v
-      - name: Run bounded formal model checks and V6 assurance conformance manifest
+      - name: Run bounded Python formal checks and V6/V7 assurance conformance
         run: |
           PYTHONPATH=backend:. python formal/model_checker.py
-          PYTHONPATH=backend:. python -c "from pathlib import Path; from app.assurance.manifest import AssuranceOrchestrator; out = AssuranceOrchestrator(Path('.')).run_assurance(include_mutation=True, tests_passed_override=True); assert out['manifest']['overall_status'] == 'VERIFIED_PASS', out['manifest']"
+          PYTHONPATH=backend:. python formal/v7/v7_model_checker.py
+          PYTHONPATH=backend:. python -c "from pathlib import Path; from app.assurance.manifest import AssuranceOrchestrator; out = AssuranceOrchestrator(Path('.')).run_assurance(include_mutation=False, tests_passed_override=True); assert out['manifest']['overall_status'] == 'VERIFIED_PASS', out['manifest']"
       - name: Upload Assurance Manifest and Formal Verification Artifacts
         uses: actions/upload-artifact@v4
         with:

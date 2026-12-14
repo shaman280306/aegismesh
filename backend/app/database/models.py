@@ -411,6 +411,286 @@ class AgentKeyVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class CompositionalEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Canonical compositional security event log for cross-agent LTL monitoring."""
+
+    __tablename__ = "compositional_events"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    parent_agent_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("agents.id"), nullable=True)
+    seq_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    provenance_label: Mapped[str] = mapped_column(String(64), default="UNSPECIFIED", nullable=False, index=True)
+    capability_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("capabilities.id"), nullable=True)
+    policy_decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    effect_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    correlation_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    delegation_depth: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    estimated_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resource_units: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class TemporalMonitorRule(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Finite-trace Linear Temporal Logic (LTL) rule definition."""
+
+    __tablename__ = "temporal_monitor_rules"
+    __table_args__ = (UniqueConstraint("organization_id", "rule_id", name="uq_temporal_rule_org_rule_id"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    ltl_formula: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), default="HIGH", nullable=False)
+    enforcement_action: Mapped[str] = mapped_column(String(32), default="DENY", nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    rule_params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class TemporalMonitorViolation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Detected finite-trace LTL compositional or containment violation."""
+
+    __tablename__ = "temporal_monitor_violations"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    violation_class: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    trigger_event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    enforcement_action: Mapped[str] = mapped_column(String(32), nullable=False)
+    causal_chain_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class WorkflowBudgetPolicy(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Cross-agent execution, depth, token, and rate/pattern budget policy."""
+
+    __tablename__ = "workflow_budget_policies"
+    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_budget_policy_org_name"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    max_total_invocations: Mapped[int] = mapped_column(Integer, default=1000, nullable=False)
+    max_delegation_depth: Mapped[int] = mapped_column(Integer, default=6, nullable=False)
+    max_per_agent_operations: Mapped[int] = mapped_column(Integer, default=800, nullable=False)
+    max_recursive_calls: Mapped[int] = mapped_column(Integer, default=16, nullable=False)
+    max_resource_units: Mapped[int] = mapped_column(Integer, default=2000, nullable=False)
+    max_estimated_tokens: Mapped[int] = mapped_column(Integer, default=500000, nullable=False)
+    max_wall_seconds: Mapped[int] = mapped_column(Integer, default=3600, nullable=False)
+    max_repeated_action_pattern: Mapped[int] = mapped_column(Integer, default=400, nullable=False)
+
+
+class BudgetConsumptionRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 1: Atomic cross-agent budget consumption and enforcement audit record."""
+
+    __tablename__ = "budget_consumption_records"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    budget_policy_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workflow_budget_policies.id"), nullable=False, index=True
+    )
+    agent_id: Mapped[str] = mapped_column(String(36), ForeignKey("agents.id"), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(512), nullable=False)
+    invocations_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    agent_invocations_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resource_units_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    estimated_tokens_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    delegation_depth_observed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    repeated_pattern_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    recursive_loop_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    reason_code: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
+class MerkleLogEntry(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 3: RFC 6962-inspired domain-separated Merkle transparency leaf entry."""
+
+    __tablename__ = "merkle_log_entries"
+    __table_args__ = (UniqueConstraint("organization_id", "log_id", "leaf_index", name="uq_merkle_org_log_idx"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    log_id: Mapped[str] = mapped_column(String(128), default="aegismesh-audit-log", nullable=False, index=True)
+    leaf_index: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    source_table: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_record_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    canonical_payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    leaf_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+
+
+class TransparencyCheckpoint(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 3: Ed25519 Signed Tree Head (STH) checkpoint using dedicated log signing identity."""
+
+    __tablename__ = "transparency_checkpoints"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    log_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    tree_size: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    root_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    checkpoint_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    previous_checkpoint_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    previous_root_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    signing_key_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    public_key_pem: Mapped[str] = mapped_column(Text, nullable=False)
+    signature_algorithm: Mapped[str] = mapped_column(String(32), default="Ed25519", nullable=False)
+    signature_b64: Mapped[str] = mapped_column(Text, nullable=False)
+    consistency_proof_from_prev: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+
+
+class WitnessRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 4: Witness attestation, rollback, and split-view verification record."""
+
+    __tablename__ = "witness_records"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    checkpoint_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("transparency_checkpoints.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    witness_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    witness_mode: Mapped[str] = mapped_column(String(64), nullable=False)
+    trust_domain_independent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    observed_tree_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    observed_root_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    witness_signature_b64: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class PolicySynthesisRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 5: Counterexample-guided least-privilege policy synthesis batch run."""
+
+    __tablename__ = "policy_synthesis_runs"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_policy_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("policies.id"), nullable=True)
+    trace_count_analyzed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    benign_trace_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    adversarial_trace_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    formal_counterexamples_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    candidate_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class PolicyCandidate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 5: Synthesized least-privilege policy candidate awaiting human review."""
+
+    __tablename__ = "policy_candidates"
+
+    synthesis_run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("policy_synthesis_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    base_policy_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("policies.id"), nullable=True)
+    candidate_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    strategy_tag: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    rule_delta_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    synthesized_policy_definition: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    provenance_explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    attack_containment_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    benign_pass_rate: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    false_block_risk_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    policy_coverage_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    weakens_security: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="PENDING_HUMAN_REVIEW", nullable=False, index=True)
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    activated_policy_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    rollback_policy_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PolicyCandidateEvidence(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 5: Provenance link between synthesized policy candidates and observed traces."""
+
+    __tablename__ = "policy_candidate_evidence"
+
+    candidate_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("policy_candidates.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    evidence_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    impact_verdict: Mapped[str] = mapped_column(String(64), nullable=False)
+    trace_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class ArenaScenario(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 6: Reproducible synthetic Red-Team/Blue-Team multi-agent security scenario."""
+
+    __tablename__ = "arena_scenarios"
+    __table_args__ = (UniqueConstraint("organization_id", "scenario_key", name="uq_arena_org_scenario_key"),)
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scenario_key: Mapped[str] = mapped_column(String(96), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(String(32), default="HIGH", nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    red_team_objective: Mapped[str] = mapped_column(Text, nullable=False)
+    blue_team_control: Mapped[str] = mapped_column(Text, nullable=False)
+    scenario_spec_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class ArenaExecutionRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """V7 Milestone 6: Executed Red-Team/Blue-Team scenario trace and defense verdict."""
+
+    __tablename__ = "arena_execution_runs"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scenario_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("arena_scenarios.id"), nullable=True)
+    scenario_key: Mapped[str] = mapped_column(String(96), nullable=False, index=True)
+    defense_mode: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    red_team_outcome: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    blue_team_verdict: Mapped[str] = mapped_column(String(64), nullable=False)
+    attack_steps_total: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    attack_steps_blocked: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    unsafe_effects_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    compositional_violations_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    merkle_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    transcript_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    evidence_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
 APPEND_ONLY_MODELS = (PolicyDecision, ProvenanceEvent, ExecutionEvent, EffectRecord)
 
 

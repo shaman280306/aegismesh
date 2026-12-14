@@ -7,8 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.authorization.service import AuthorizationService
-from app.core.authz import CurrentActor, require_scope
-from app.core.exceptions import TenantIsolationError
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_scope
 from app.database.models import PolicyDecision
 from app.database.session import get_db
 
@@ -31,8 +30,7 @@ def authorize_action(
     actor: CurrentActor = Depends(require_scope("authorize:eval")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.auth_type == "api_key" and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant authorization check denied")
+    assert_org_access(actor, body.organization_id)
     decision_rec, result = AuthorizationService.authorize(
         db=db,
         organization_id=body.organization_id,
@@ -63,8 +61,10 @@ def list_decisions(
     decision: str | None = Query(default=None),
     reason_code: str | None = Query(default=None),
     task_id: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     query = db.query(PolicyDecision).filter(PolicyDecision.organization_id == organization_id)
     if decision:
         query = query.filter(PolicyDecision.decision == decision.upper())

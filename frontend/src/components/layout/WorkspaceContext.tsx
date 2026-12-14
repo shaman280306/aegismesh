@@ -72,15 +72,27 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setHealth(h);
 
       if (!activeSession) {
-        activeSession = await api.bootstrap();
-        setSession(activeSession);
+        try {
+          activeSession = await api.bootstrap();
+          setSession(activeSession);
+        } catch {
+          // Production REQUIRE_AUTH=true disables passwordless demo bootstrap; user authenticates via /login
+          setApiAuthToken(null);
+          setWorkspace(null);
+          return;
+        }
       } else {
         try {
           await api.getMe();
           setWorkspace(activeSession);
         } catch {
-          activeSession = await api.bootstrap();
-          setSession(activeSession);
+          try {
+            activeSession = await api.bootstrap();
+            setSession(activeSession);
+          } catch {
+            logout();
+            return;
+          }
         }
       }
 
@@ -95,7 +107,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [setSession]);
+  }, [setSession, logout]);
 
   useEffect(() => {
     void refresh();

@@ -6,6 +6,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role
+from app.core.exceptions import ResourceNotFoundError, TenantIsolationError
+from app.database.models import ExecutionEvent
 from app.database.session import get_db
 from app.effects.service import EffectService
 
@@ -40,7 +43,17 @@ def _serialize_effect(e: Any) -> dict[str, Any]:
 
 
 @router.post("")
-def record_effect(body: RecordEffectRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def record_effect(
+    body: RecordEffectRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
+    ex = db.query(ExecutionEvent).filter(ExecutionEvent.id == body.execution_event_id).first()
+    if not ex:
+        raise ResourceNotFoundError(f"ExecutionEvent {body.execution_event_id} not found")
+    if ex.organization_id != body.organization_id:
+        raise TenantIsolationError("Cross-tenant effect recording denied")
     rec = EffectService.record_effect(
         db=db,
         organization_id=body.organization_id,
@@ -59,7 +72,9 @@ def list_effects(
     organization_id: str = Query(...),
     task_id: str | None = Query(default=None),
     resource_uri: str | None = Query(default=None),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     rows = EffectService.list_effects(db, organization_id, task_id=task_id, resource_uri=resource_uri)
     return [_serialize_effect(r) for r in rows]

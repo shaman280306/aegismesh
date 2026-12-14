@@ -8,11 +8,13 @@ from app.api.v1 import (
     alerts,
     analytics,
     approvals,
+    arena,
     assurance,
     audit,
     auth,
     authorize,
     compliance,
+    compositional,
     delegations,
     effects,
     executions,
@@ -23,10 +25,12 @@ from app.api.v1 import (
     mcp,
     metrics,
     policies,
+    policy_synthesis,
     provenance,
     rag,
     stream,
     tasks,
+    transparency,
 )
 
 api_router = APIRouter()
@@ -54,3 +58,7 @@ api_router.include_router(lab.router)
 api_router.include_router(experiments.router)
 api_router.include_router(analytics.router)
 api_router.include_router(assurance.router)
+api_router.include_router(compositional.router)
+api_router.include_router(transparency.router)
+api_router.include_router(policy_synthesis.router)
+api_router.include_router(arena.router)

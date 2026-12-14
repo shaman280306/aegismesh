@@ -11,21 +11,23 @@ All V6 verification artifacts, formal state-space counts, mutation kill scores, 
 ## Exact Verification Commands
 
 ```powershell
-# 1. Backend tests (V1-V5 regressions, V6 Hypothesis property tests & assurance APIs)
-cd C:\Users\SHAMAN\Desktop\AegisMesh\aegismesh\backend
+# 1. Backend tests (V1-V7 regressions, property tests & security tests)
+cd <REPO_ROOT>\backend
 .\.venv\Scripts\alembic.exe upgrade head
 .\.venv\Scripts\pytest.exe -v
 
 # 2. Formal bounded explicit-state verification
-cd C:\Users\SHAMAN\Desktop\AegisMesh\aegismesh
+cd <REPO_ROOT>
 .\backend\.venv\Scripts\python.exe formal\model_checker.py
+.\backend\.venv\Scripts\python.exe formal\v7\v7_model_checker.py
 
 # 3. Empirical V6 research + 8-mutant AST mutation evaluation
 .\backend\.venv\Scripts\python.exe research\v6_assurance_eval.py
 
-# 4. Frontend typecheck and production bundle
+# 4. Frontend install, typecheck and production bundle
 cd frontend
 $env:NEXT_TELEMETRY_DISABLED = "1"
+npm install --no-audit --no-fund --legacy-peer-deps
 npx tsc --noEmit
 npm run build
 ```

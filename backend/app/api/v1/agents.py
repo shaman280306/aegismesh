@@ -6,8 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.authz import CurrentActor, require_role, require_scope
-from app.core.exceptions import TenantIsolationError
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role, require_scope
 from app.database.models import Capability
 from app.database.session import get_db
 from app.identity.service import IdentityService
@@ -50,8 +49,7 @@ def register_agent(
     actor: CurrentActor = Depends(require_scope("agents:write")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if (actor.authenticated_via_jwt or actor.auth_type == "api_key") and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant agent registration denied")
+    assert_org_access(actor, body.organization_id)
     agent, priv_pem = IdentityService.register_agent(
         db=db,
         organization_id=body.organization_id,
@@ -67,13 +65,24 @@ def register_agent(
 
 
 @router.get("")
-def list_agents(organization_id: str = Query(...), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_agents(
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    assert_org_access(actor, organization_id)
     agents = IdentityService.list_agents(db, organization_id)
     return [_serialize_agent(a) for a in agents]
 
 
 @router.get("/{agent_id}")
-def get_agent(agent_id: str, organization_id: str = Query(...), db: Session = Depends(get_db)) -> dict[str, Any]:
+def get_agent(
+    agent_id: str,
+    organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     agent = IdentityService.get_agent(db, organization_id, agent_id)
     caps = (
         db.query(Capability)
@@ -108,8 +117,7 @@ def revoke_agent(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant agent revocation denied")
+    assert_org_access(actor, body.organization_id)
     agent = IdentityService.revoke_agent(db, body.organization_id, agent_id, reason=body.reason)
     return _serialize_agent(agent)
 
@@ -121,8 +129,7 @@ def quarantine_agent(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant agent quarantine denied")
+    assert_org_access(actor, body.organization_id)
     agent = IdentityService.quarantine_agent(db, body.organization_id, agent_id, reason=body.reason)
     return _serialize_agent(agent)
 
@@ -134,8 +141,7 @@ def restore_agent(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
-        raise TenantIsolationError("Cross-tenant agent restore denied")
+    assert_org_access(actor, organization_id)
     agent = IdentityService.restore_agent(db, organization_id, agent_id)
     return _serialize_agent(agent)
 
@@ -153,8 +159,7 @@ def rotate_agent_key(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != body.organization_id:
-        raise TenantIsolationError("Cross-tenant key rotation denied")
+    assert_org_access(actor, body.organization_id)
     return IdentityService.rotate_agent_key(
         db=db,
         organization_id=body.organization_id,
@@ -172,8 +177,7 @@ def revoke_agent_key_version(
     actor: CurrentActor = Depends(require_role("OWNER", "ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if actor.authenticated_via_jwt and actor.organization_id != organization_id:
-        raise TenantIsolationError("Cross-tenant key version revocation denied")
+    assert_org_access(actor, organization_id)
     kv = IdentityService.revoke_key_version(db, organization_id, agent_id, version)
     return {
         "agent_id": kv.agent_id,

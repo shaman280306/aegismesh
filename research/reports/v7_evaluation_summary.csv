@@ -1,0 +1,9 @@
+metric,value,unit
+Compositional Containment (V7),1.0,rate
+Single-Step Bypass Rate (Pre-V7),1.0,rate
+Compositional P50 Latency,4.694,ms
+Compositional P95 Latency,6.176,ms
+Policy Synthesis Containment,1.0,rate
+Policy Synthesis Benign Pass,1.0,rate
+Arena AegisMesh Containment,1.0,rate
+Arena Unprotected Containment,0.0,rate

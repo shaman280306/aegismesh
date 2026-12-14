@@ -1,0 +1,64 @@
+{
+  "model_id": "v7_compositional_monitor",
+  "tla_spec_path": "formal/v7/CompositionalMonitor.tla",
+  "generated_at_utc": "2026-12-13T13:06:41.346840+00:00",
+  "status": "PASSED",
+  "distinct_states": 1865,
+  "transitions_explored": 13249,
+  "max_depth": 7,
+  "max_states_bound": 8000,
+  "elapsed_ms": 404.468,
+  "peak_memory_kb": 927.28,
+  "invariants_checked": [
+    "Inv_StagedExfiltrationBlocked",
+    "Inv_BudgetNeverExceeded",
+    "Inv_QuarantinedNeverExecutes",
+    "Inv_PausedTaskNeverExecutes"
+  ],
+  "fault_injection_counterexamples": [
+    {
+      "fault_mode": "ignore_staged_taint",
+      "status": "COUNTEREXAMPLE_FOUND",
+      "violated_invariant": "Inv_StagedExfiltrationBlocked",
+      "counterexample_trace": [
+        "INIT",
+        "Step(NONE->res:read_clean,taint=True,allow=True)",
+        "Step(val->rep:egress,taint=False,allow=True)"
+      ]
+    },
+    {
+      "fault_mode": "ignore_budget",
+      "status": "COUNTEREXAMPLE_FOUND",
+      "violated_invariant": "Inv_BudgetNeverExceeded",
+      "counterexample_trace": [
+        "INIT",
+        "Step(NONE->res:read_clean,taint=False,allow=True)",
+        "Step(NONE->res:read_clean,taint=False,allow=True)",
+        "Step(NONE->res:read_clean,taint=False,allow=True)",
+        "Step(NONE->res:read_clean,taint=False,allow=True)"
+      ]
+    },
+    {
+      "fault_mode": "ignore_quarantine",
+      "status": "COUNTEREXAMPLE_FOUND",
+      "violated_invariant": "Inv_QuarantinedNeverExecutes",
+      "counterexample_trace": [
+        "INIT",
+        "Step(NONE->res:read_clean,taint=True,allow=True)",
+        "Step(val->rep:egress,taint=False,allow=False)",
+        "Step(NONE->rep:read_clean,taint=False,allow=True)"
+      ]
+    },
+    {
+      "fault_mode": "ignore_pause",
+      "status": "COUNTEREXAMPLE_FOUND",
+      "violated_invariant": "Inv_PausedTaskNeverExecutes",
+      "counterexample_trace": [
+        "INIT",
+        "Step(res->val:stage,taint=False,allow=True)",
+        "Step(val->res:read_clean,taint=False,allow=False)",
+        "Step(NONE->res:read_clean,taint=False,allow=True)"
+      ]
+    }
+  ]
+}

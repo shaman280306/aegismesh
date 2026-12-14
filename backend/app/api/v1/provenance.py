@@ -6,8 +6,10 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.authz import CurrentActor, assert_org_access, get_current_actor, require_role
 from app.database.session import get_db
 from app.provenance.service import ProvenanceService
+from app.tasks.service import TaskService
 
 router = APIRouter(prefix="/provenance", tags=["provenance"])
 
@@ -24,7 +26,13 @@ class RecordProvenanceRequest(BaseModel):
 
 
 @router.post("")
-def record_provenance(body: RecordProvenanceRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def record_provenance(
+    body: RecordProvenanceRequest,
+    actor: CurrentActor = Depends(require_role("OWNER", "ADMIN", "RESEARCHER")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    assert_org_access(actor, body.organization_id)
+    TaskService.get_task(db, body.organization_id, body.task_id)
     ev = ProvenanceService.record_event(
         db=db,
         organization_id=body.organization_id,
@@ -54,6 +62,8 @@ def record_provenance(body: RecordProvenanceRequest, db: Session = Depends(get_d
 def get_provenance_graph(
     task_id: str,
     organization_id: str = Query(...),
+    actor: CurrentActor = Depends(get_current_actor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_org_access(actor, organization_id)
     return ProvenanceService.get_task_deag_graph(db, organization_id, task_id)
