@@ -10,9 +10,23 @@
 [![Python](https://img.shields.io/badge/python-3.11-3776AB)](backend/requirements.txt)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Next.js%2015.5.29-0F172A)](frontend/package.json)
 
+**Live Demo & Quick Links:** [![Live App](https://img.shields.io/badge/Live%20App-Vercel-0F172A?style=flat-square)](https://aegismesh-mocha.vercel.app) [![API Docs](https://img.shields.io/badge/API%20Docs-Swagger-1D4ED8?style=flat-square)](https://aegismesh-api.onrender.com/docs) [![OpenAPI Schema](https://img.shields.io/badge/OpenAPI-JSON-2563EB?style=flat-square)](https://aegismesh-api.onrender.com/openapi.json) [![Health Check](https://img.shields.io/badge/Health-API%20Status-059669?style=flat-square)](https://aegismesh-api.onrender.com/api/v1/health) [![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-1E293B?style=flat-square)](https://github.com/shaman280306/aegismesh) [![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-4338CA?style=flat-square)](https://github.com/shaman280306/aegismesh/releases/tag/v1.0.0)
+
 AegisMesh (`shaman280306/aegismesh`) is an open-source **security control plane** for multi-agent AI systems. Rather than orchestrating agent prompts and trusting model self-regulation, AegisMesh enforces cryptographic capability attenuation, provenance-aware retrieval and memory firewalls, mutually authenticated agent-to-agent messaging, fail-closed tool authorization, temporal compositional monitoring, and tamper-evident audit transparency across multi-step agent delegations.
 
 [Architecture](ARCHITECTURE.md) · [Security Model](SECURITY.md) · [Formal Verification](FORMAL_VERIFICATION.md) · [Reproducibility](REPRODUCIBILITY.md) · [Research Methodology](RESEARCH_METHODOLOGY.md) · [Limitations](docs/V7_LIMITATIONS.md)
+
+## Production Deployment (Live)
+
+| Layer | Platform | URL / Endpoint | Notes |
+| :--- | :--- | :--- | :--- |
+| Frontend Console | Vercel (Next.js) | [https://aegismesh-mocha.vercel.app](https://aegismesh-mocha.vercel.app) | Spatial 3D DEAG, LTL Monitor, Merkle Log, Red/Blue Arena |
+| Backend Control Plane | Render (FastAPI, Python 3.11.9) | [https://aegismesh-api.onrender.com](https://aegismesh-api.onrender.com) | Fail-closed auth (`REQUIRE_AUTH=true`), CORS-locked |
+| Interactive API Docs | Swagger / OpenAPI 3.1 | [https://aegismesh-api.onrender.com/docs](https://aegismesh-api.onrender.com/docs) ([OpenAPI JSON](https://aegismesh-api.onrender.com/openapi.json)) | Full REST & telemetry surface |
+| Health Endpoint | FastAPI | [https://aegismesh-api.onrender.com/api/v1/health](https://aegismesh-api.onrender.com/api/v1/health) | Live status check |
+| Database | Neon (Serverless PostgreSQL) | Managed (US East Ohio) | Alembic V1–V7 transactional migrations |
+
+> Note: The Render backend runs on the free tier and sleeps when inactive; the first API request may take ~30–50 seconds to wake up. Production auth is enforced (`REQUIRE_AUTH=true`, `AUTO_SEED_DEMO=false`). See [Architecture](./ARCHITECTURE.md), [Security Policy](./SECURITY.md), and [Deployment Guide](./docs/DEPLOYMENT.md).
 
 ---
 
